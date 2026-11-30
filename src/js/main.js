@@ -762,31 +762,6 @@ var groupedOverlays = [
         ]
     },
     {
-        group: "Cadastre",
-        collapsed: false,
-        layers: [
-            { name: "Cadastre boundary", layer: kiinteistojaotusLayer },
-            { name: "Cadastre codes", layer: kiinteistotunnuksetLayer }
-        ]
-    },
-    {
-        group: "Infrastructure",
-        collapsed: false,
-
-        layers: [
-            { name: "Major powerline" + featureCountBadge(majorLayer), layer: majorLayer },
-            { name: "Minor powerline" + featureCountBadge(minorLayer), layer: minorLayer }
-        ]
-    },
-    {
-        group: "Geology",
-        collapsed: false,
-        layers: [
-            { name: "Geology", layer: geologyLayer },
-            { name: "Faults" + featureCountBadge(faultLayer), layer: faultLayer }
-        ]
-    },
-    {
         group: "Background Data",
         collapsed: false,
         layers: [
@@ -820,6 +795,30 @@ var groupedOverlays = [
                 layer: ipElectrodeLocationLayer,
                 active: false
             }
+        ]
+    },
+    {
+        group: "Geology",
+        collapsed: false,
+        layers: [
+            { name: "Geology", layer: geologyLayer },
+            { name: "Faults" + featureCountBadge(faultLayer), layer: faultLayer }
+        ]
+    },
+    {
+        group: "Infrastructure",
+        collapsed: false,
+        layers: [
+            { name: "Major powerline" + featureCountBadge(majorLayer), layer: majorLayer },
+            { name: "Minor powerline" + featureCountBadge(minorLayer), layer: minorLayer }
+        ]
+    },
+    {
+        group: "Cadastre",
+        collapsed: false,
+        layers: [
+            { name: "Cadastre boundary", layer: kiinteistojaotusLayer },
+            { name: "Cadastre codes", layer: kiinteistotunnuksetLayer }
         ]
     }
 ];
