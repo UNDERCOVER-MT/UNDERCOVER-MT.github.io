@@ -14,3 +14,4 @@ trame_vega==2.1.1
 trame_vtk
 trame_vuetify==2.9.0
 vtk-egl
+meshio

@@ -6,14 +6,23 @@ from trame.app import get_server
 from trame.ui.vuetify import SinglePageWithDrawerLayout
 from trame.widgets import vtk, vuetify, trame
 
-from vtkmodules.vtkCommonCore import vtkDoubleArray, vtkPoints, vtkStringArray
+from vtkmodules.vtkCommonCore import (
+    vtkDoubleArray,
+    vtkLookupTable,
+    vtkPoints,
+    vtkStringArray,
+)
 from vtkmodules.vtkCommonDataModel import (
     vtkCellArray,
     vtkDataObject,
     vtkPlane,
     vtkPolyData,
 )
-from vtkmodules.vtkFiltersCore import vtkContourFilter, vtkCutter
+from vtkmodules.vtkFiltersCore import (
+    vtkCellDataToPointData,
+    vtkContourFilter,
+    vtkCutter,
+)
 from vtkmodules.vtkRenderingAnnotation import (
     vtkCubeAxesActor,
     vtkAxesActor,
@@ -22,18 +31,23 @@ from vtkmodules.vtkRenderingAnnotation import (
 from vtkmodules.vtkRenderingCore import (
     vtkActor,
     vtkDataSetMapper,
-    vtkLookupTable,
     vtkPolyDataMapper,
     vtkRenderer,
     vtkRenderWindow,
 )
-from vtkmodules.vtkIOLegacy import vtkRectilinearGridReader, vtkUnstructuredGridReader
+from vtkmodules.vtkCommonTransforms import vtkTransform
+from vtkmodules.vtkFiltersGeneral import vtkTransformFilter
+from vtkmodules.util.numpy_support import vtk_to_numpy
+from vtkmodules.vtkIOLegacy import vtkDataSetReader
+from vtkmodules.vtkIOXML import vtkXMLGenericDataObjectReader
 from trame_vtk.modules.vtk.serializers import configure_serializer
 
 
 from vtkmodules.vtkCommonColor import vtkNamedColors
 
 CURRENT_DIRECTORY = os.path.abspath(os.path.dirname(__file__))
+DATA_DIRECTORY = os.path.join(CURRENT_DIRECTORY, "data")
+MODEL_EXTENSIONS = (".vtk", ".vtu", ".vtr", ".vts")
 
 # -----------------------------------------------------------------------------
 # Constants
@@ -88,88 +102,112 @@ renderWindow = vtkRenderWindow()
 renderWindow.AddRenderer(renderer)
 
 # -----------------------------------------------------------------------------
-# Read the data - UNSTRUCTURED_GRID legacy VTK
+# Models - every VTK file in the data folder
 # -----------------------------------------------------------------------------
-reader = vtkUnstructuredGridReader()
-model_path = os.path.join(CURRENT_DIRECTORY, "model_MT.vtk")
-if not os.path.exists(model_path):
+model_files = sorted(
+    f for f in os.listdir(DATA_DIRECTORY) if f.lower().endswith(MODEL_EXTENSIONS)
+) if os.path.isdir(DATA_DIRECTORY) else []
+if not model_files:
     raise FileNotFoundError(
-        f"Could not find model VTK file at: {model_path}\n"
-        "Please put your file there and name it exactly: model_MT.vtk"
+        f"No model files ({', '.join(MODEL_EXTENSIONS)}) found in: {DATA_DIRECTORY}"
     )
 
-reader.SetFileName(model_path)
-reader.Update()
 
-data = reader.GetOutput()
-bounds = data.GetBounds()  # (xmin, xmax, ymin, ymax, zmin, zmax)
-xmin, xmax, ymin, ymax, zmin, zmax = bounds
+def _read_with_meshio(path):
+    # Fallback for XML files the VTK reader fails to parse: convert to legacy VTK
+    import tempfile
 
-cx = 0.5 * (xmin + xmax)
-cy = 0.5 * (ymin + ymax)
-cz = 0.5 * (zmin + zmax)
+    import meshio
 
-dx = xmax - xmin
-dy = ymax - ymin
-dz = zmax - zmin
-R = max(dx, dy, dz)  # model size scale
-# -----------------------------------------------------------------------------
-# Extract Array/Field information
-# -----------------------------------------------------------------------------
-dataset_arrays = []
-fields = [
-    (data.GetPointData(), vtkDataObject.FIELD_ASSOCIATION_POINTS),
-    (data.GetCellData(), vtkDataObject.FIELD_ASSOCIATION_CELLS),
-]
-for field_arrays, association in fields:
-    for i in range(field_arrays.GetNumberOfArrays()):
-        array = field_arrays.GetArray(i)
-        if array is None or array.GetName() is None:
-            continue
-        array_range = array.GetRange()
-        dataset_arrays.append(
-            {
-                "text": array.GetName(),
-                "value": len(dataset_arrays),
-                "range": list(array_range),
-                "type": association,
-            }
-        )
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = os.path.join(tmp, "model.vtk")
+        meshio.write(tmp_path, meshio.read(path), binary=True)
+        reader = vtkDataSetReader()
+        reader.SetFileName(tmp_path)
+        reader.Update()
+        output = reader.GetOutput()
+        data = output.NewInstance()
+        data.ShallowCopy(output)
+    return data
 
-if not dataset_arrays:
-    # If the dataset has no arrays, create a dummy entry so UI won't crash.
-    dataset_arrays = [
-        {
-            "text": "(none)",
-            "value": 0,
-            "range": [0.0, 1.0],
-            "type": vtkDataObject.FIELD_ASSOCIATION_CELLS,
-        }
+
+def read_model(filename):
+    path = os.path.join(DATA_DIRECTORY, filename)
+    if filename.lower().endswith(".vtk"):
+        reader = vtkDataSetReader()
+    else:
+        reader = vtkXMLGenericDataObjectReader()
+    reader.SetFileName(path)
+    reader.Update()
+    data = reader.GetOutput()
+
+    if data is None or data.GetNumberOfPoints() == 0:
+        print(f"VTK reader failed for {filename}, retrying with meshio")
+        data = _read_with_meshio(path)
+    return _make_z_down(data, filename)
+
+
+def _make_z_down(data, filename):
+    """Flip Z of models stored as elevation (mostly negative Z) so depth is positive down."""
+    _, _, _, _, zmin, zmax = data.GetBounds()
+    if abs(zmin) <= abs(zmax):
+        return data
+
+    print(f"Flipping Z of {filename} to positive down (was {zmin:g} to {zmax:g})")
+    if data.IsA("vtkPointSet"):
+        points = vtk_to_numpy(data.GetPoints().GetData())
+        points[:, 2] *= -1.0
+        data.GetPoints().Modified()
+        data.Modified()
+        return data
+
+    # Grids without explicit points (rectilinear, image) become structured grids
+    transform = vtkTransform()
+    transform.Scale(1.0, 1.0, -1.0)
+    transform_filter = vtkTransformFilter()
+    transform_filter.SetTransform(transform)
+    transform_filter.SetInputData(data)
+    transform_filter.Update()
+    return transform_filter.GetOutput()
+
+
+def extract_arrays(data):
+    dataset_arrays = []
+    fields = [
+        (data.GetPointData(), vtkDataObject.FIELD_ASSOCIATION_POINTS),
+        (data.GetCellData(), vtkDataObject.FIELD_ASSOCIATION_CELLS),
     ]
+    for field_arrays, association in fields:
+        for i in range(field_arrays.GetNumberOfArrays()):
+            array = field_arrays.GetArray(i)
+            if array is None or array.GetName() is None:
+                continue
+            array_range = array.GetRange()
+            dataset_arrays.append(
+                {
+                    "text": array.GetName(),
+                    "value": len(dataset_arrays),
+                    "range": list(array_range),
+                    "type": association,
+                }
+            )
 
-default_array = dataset_arrays[0]
-default_min, default_max = default_array.get("range")
-print(
-    f"Default array for coloring: {default_array.get('text')} with range {default_min} to {default_max}"
-)
+    if not dataset_arrays:
+        # If the dataset has no arrays, create a dummy entry so UI won't crash.
+        dataset_arrays = [
+            {
+                "text": "(none)",
+                "value": 0,
+                "range": [0.0, 1.0],
+                "type": vtkDataObject.FIELD_ASSOCIATION_CELLS,
+            }
+        ]
+    return dataset_arrays
+
+
 # -----------------------------------------------------------------------------
-# Mesh
+# Color maps
 # -----------------------------------------------------------------------------
-mesh_mapper = vtkDataSetMapper()
-mesh_mapper.SetInputConnection(reader.GetOutputPort())
-mesh_actor = vtkActor()
-mesh_actor.SetMapper(mesh_mapper)
-renderer.AddActor(mesh_actor)
-
-mesh_actor.GetProperty().SetRepresentationToSurface()
-mesh_actor.GetProperty().SetPointSize(1)
-mesh_actor.GetProperty().EdgeVisibilityOn()
-
-# Default color range and log scale
-_lut_min = 1.0
-_lut_max = 10000.0
-
-
 def _interp_rgb(control_points, t):
     if t <= control_points[0][0]:
         return control_points[0][1:]
@@ -184,9 +222,11 @@ def _interp_rgb(control_points, t):
     return control_points[-1][1:]
 
 
-def _make_lut(preset=LookupTable.Rainbow, vmin=None, vmax=None, log_scale=False):
-    _v_min = max(vmin if vmin is not None else _lut_min, 1e-300)
-    _v_max = vmax if vmax is not None else _lut_max
+def _make_lut(preset, vmin, vmax, log_scale=False):
+    _v_min = vmin
+    if log_scale:
+        _v_min = max(_v_min, 1e-300)
+    _v_max = vmax
 
     _N = 256
     lut = vtkLookupTable()
@@ -237,122 +277,7 @@ def _make_lut(preset=LookupTable.Rainbow, vmin=None, vmax=None, log_scale=False)
     return lut
 
 
-mesh_lut = _make_lut(log_scale=True)
-mesh_mapper.SetLookupTable(mesh_lut)
-
-# Mesh: color by default array
-mesh_mapper.SelectColorArray(default_array.get("text"))
-if default_array.get("type") == vtkDataObject.FIELD_ASSOCIATION_POINTS:
-    mesh_mapper.SetScalarModeToUsePointFieldData()
-else:
-    mesh_mapper.SetScalarModeToUseCellFieldData()
-mesh_mapper.SetScalarVisibility(True)
-mesh_mapper.SetUseLookupTableScalarRange(True)
-
-
-# -----------------------------------------------------------------------------
-# Slices (3 cutters: Z, X, Y)
-# -----------------------------------------------------------------------------
-def make_slice(normal, origin):
-    plane = vtkPlane()
-    plane.SetNormal(*normal)
-    plane.SetOrigin(*origin)
-
-    cutter = vtkCutter()
-    cutter.SetCutFunction(plane)
-    cutter.SetInputConnection(reader.GetOutputPort())
-    cutter.Update()
-
-    mapper = vtkDataSetMapper()
-    mapper.SetInputConnection(cutter.GetOutputPort())
-    mapper.SetLookupTable(mesh_mapper.GetLookupTable())  # share LUT
-
-    actor = vtkActor()
-    actor.SetMapper(mapper)
-    renderer.AddActor(actor)
-
-    # Color settings — range comes from the shared LUT
-    mapper.SelectColorArray(default_array.get("text"))
-    if default_array.get("type") == vtkDataObject.FIELD_ASSOCIATION_POINTS:
-        mapper.SetScalarModeToUsePointFieldData()
-    else:
-        mapper.SetScalarModeToUseCellFieldData()
-    mapper.SetScalarVisibility(True)
-    mapper.SetUseLookupTableScalarRange(True)
-
-    actor.GetProperty().SetRepresentationToSurface()
-    actor.GetProperty().EdgeVisibilityOff()
-    return plane, cutter, mapper, actor
-
-
-# Default slice positions: mid of bounds
-x0 = 0.5 * (xmin + xmax)
-y0 = 0.5 * (ymin + ymax)
-z0 = 0.5 * (zmin + zmax)
-
-z_plane, z_cutter, z_mapper, z_actor = make_slice((0, 0, 1), (0, 0, z0))
-x_plane, x_cutter, x_mapper, x_actor = make_slice((1, 0, 0), (x0, 0, 0))
-y_plane, y_cutter, y_mapper, y_actor = make_slice((0, 1, 0), (0, y0, 0))
-
-# Make slices slightly transparent by default
-z_actor.GetProperty().SetOpacity(0.9)
-x_actor.GetProperty().SetOpacity(0.9)
-y_actor.GetProperty().SetOpacity(0.9)
-
-# -----------------------------------------------------------------------------
-# Contour (optional)
-# -----------------------------------------------------------------------------
-contour = vtkContourFilter()
-contour.SetInputConnection(reader.GetOutputPort())
-contour_mapper = vtkDataSetMapper()
-contour_mapper.SetInputConnection(contour.GetOutputPort())
-contour_mapper.SetLookupTable(mesh_mapper.GetLookupTable())
-contour_actor = vtkActor()
-contour_actor.SetMapper(contour_mapper)
-renderer.AddActor(contour_actor)
-
-contour_value = 0.5 * (default_max + default_min)
-contour.SetInputArrayToProcess(
-    0, 0, 0, default_array.get("type"), default_array.get("text")
-)
-contour.SetValue(0, contour_value)
-
-contour_actor.GetProperty().SetRepresentationToSurface()
-contour_actor.GetProperty().EdgeVisibilityOff()
-
-contour_mapper.SelectColorArray(default_array.get("text"))
-if default_array.get("type") == vtkDataObject.FIELD_ASSOCIATION_POINTS:
-    contour_mapper.SetScalarModeToUsePointFieldData()
-else:
-    contour_mapper.SetScalarModeToUseCellFieldData()
-contour_mapper.SetScalarVisibility(True)
-contour_mapper.SetUseLookupTableScalarRange(True)
-
-# -----------------------------------------------------------------------------
-# Axes, Cube axes, Scalar bar
-# -----------------------------------------------------------------------------
-cube_axes = vtkCubeAxesActor()
-renderer.AddActor(cube_axes)
-
-cube_axes.SetBounds(mesh_actor.GetBounds())
-cube_axes.SetCamera(renderer.GetActiveCamera())
-cube_axes.SetXLabelFormat("%6.1f")
-cube_axes.SetYLabelFormat("%6.1f")
-cube_axes.SetZLabelFormat("%6.1f")
-cube_axes.SetFlyModeToOuterEdges()
-
-scalar_bar = vtkScalarBarActor()
-scalar_bar.SetLookupTable(mesh_lut)
-scalar_bar.SetTitle(default_array.get("text"))
-scalar_bar.UnconstrainedFontSizeOff()
-scalar_bar.SetNumberOfLabels(8)
-scalar_bar.SetVerticalTitleSeparation(10)
-scalar_bar.SetBarRatio(scalar_bar.GetBarRatio() * 0.5)
-scalar_bar.SetPosition(0.87, 0.1)
-renderer.AddActor(scalar_bar)
-
-
-def _update_scalar_bar_labels(log_scale, vmin, vmax):
+def _update_scalar_bar_labels(scalar_bar, log_scale, vmin, vmax):
     if log_scale and vmin > 0 and vmax > vmin:
         scalar_bar.SetNumberOfLabels(0)
         vals = vtkDoubleArray()
@@ -383,37 +308,47 @@ def _update_scalar_bar_labels(log_scale, vmin, vmax):
             pass
         scalar_bar.SetNumberOfLabels(8)
 
-_update_scalar_bar_labels(True, _lut_min, _lut_max)
+
+# -----------------------------------------------------------------------------
+# Scene-wide actors: cube axes, orientation axes, sites
+# -----------------------------------------------------------------------------
+cube_axes = vtkCubeAxesActor()
+renderer.AddActor(cube_axes)
+
+cube_axes.SetCamera(renderer.GetActiveCamera())
+cube_axes.SetXLabelFormat("%6.1f")
+cube_axes.SetYLabelFormat("%6.1f")
+cube_axes.SetZLabelFormat("%6.1f")
+cube_axes.SetFlyModeToOuterEdges()
 
 # Orientation axes — SetPosition/SetScale are serialized by trame; SetUserTransform is not
-_axis_scale = R * 0.08
+# Scale is set by update_scene()
 axes = vtkAxesActor()
 axes.SetXAxisLabelText("X")
 axes.SetYAxisLabelText("Y")
 axes.SetZAxisLabelText("Z")
-# axes.SetPosition(xmin, ymin, zmin)
-axes.SetScale(_axis_scale, _axis_scale, _axis_scale)
 renderer.AddActor(axes)
 
-# -----------------------------------------------------------------------------
 # Sites (surface points from sites.csv rendered as coloured points)
-# -----------------------------------------------------------------------------
 sites_path = os.path.join(CURRENT_DIRECTORY, "sites.csv")
+sites_xy = []
 sites_pts = vtkPoints()
 sites_verts = vtkCellArray()
 if os.path.exists(sites_path):
     with open(sites_path) as _f:
-        _idx = 0
         for _line in _f:
             _parts = _line.strip().split()
             if len(_parts) >= 2:
                 try:
-                    sites_pts.InsertNextPoint(float(_parts[0]), float(_parts[1]), zmin)
-                    sites_verts.InsertNextCell(1)
-                    sites_verts.InsertCellPoint(_idx)
-                    _idx += 1
+                    # sites.csv columns are northing, easting; models use X=easting
+                    sites_xy.append((float(_parts[1]), float(_parts[0])))
                 except ValueError:
                     pass
+# Z is set to the top of the visible models by update_scene()
+for _idx, (_x, _y) in enumerate(sites_xy):
+    sites_pts.InsertNextPoint(_x, _y, 0.0)
+    sites_verts.InsertNextCell(1)
+    sites_verts.InsertCellPoint(_idx)
 
 sites_pd = vtkPolyData()
 sites_pd.SetPoints(sites_pts)
@@ -429,16 +364,7 @@ sites_actor.GetProperty().SetRepresentationToPoints()
 renderer.AddActor(sites_actor)
 
 renderer.SetBackground(0.2, 0.4, 0.6)
-renderer.ResetCamera()
 
-camera = renderer.GetActiveCamera()
-camera.SetFocalPoint(cx, cy, cz)
-
-# Z-down convention: surface (small z) at top, depth (large z) at bottom
-camera.SetPosition(cx, cy - 2.5 * R, cz - 1.2 * R)
-camera.SetViewUp(0, 0, -1)
-
-renderer.ResetCameraClippingRange()
 # -----------------------------------------------------------------------------
 # GUI and Trame setup
 # -----------------------------------------------------------------------------
@@ -471,37 +397,422 @@ def update_representation(actor, mode):
         prop.EdgeVisibilityOn()
 
 
-def _apply_lut(lut):
-    for _m in (mesh_mapper, z_mapper, x_mapper, y_mapper, contour_mapper):
-        _m.SetLookupTable(lut)
-        _m.SetUseLookupTableScalarRange(True)
-    scalar_bar.SetLookupTable(lut)
-
-
-def color_by_array(actor, array):
-    global _lut_min, _lut_max
-    _range = array.get("range")
-    _lut_min = _range[0] if _range[0] > 0 else 1e-6
-    _lut_max = _range[1]
-    _log = getattr(state, "log_scale", False)
-    _preset = getattr(state, "mesh_color_preset", LookupTable.Rainbow)
-    _apply_lut(_make_lut(preset=_preset, vmin=_lut_min, vmax=_lut_max, log_scale=_log))
-    mapper = actor.GetMapper()
+def _set_scalar_mode(mapper, array):
     mapper.SelectColorArray(array.get("text"))
     if array.get("type") == vtkDataObject.FIELD_ASSOCIATION_POINTS:
         mapper.SetScalarModeToUsePointFieldData()
     else:
         mapper.SetScalarModeToUseCellFieldData()
     mapper.SetScalarVisibility(True)
-    scalar_bar.SetTitle(array.get("text"))
-    state.colormap_min = _lut_min
-    state.colormap_max = _lut_max
-    _update_scalar_bar_labels(_log, _lut_min, _lut_max)
 
 
-def use_preset(preset):
-    _log = getattr(state, "log_scale", False)
-    _apply_lut(_make_lut(preset=preset, vmin=_lut_min, vmax=_lut_max, log_scale=_log))
+# -----------------------------------------------------------------------------
+# One pipeline per model: mesh, contour and 3 slices sharing one color map
+# -----------------------------------------------------------------------------
+SLICE_NORMALS = {"slice_z": (0, 0, 1), "slice_x": (1, 0, 0), "slice_y": (0, 1, 0)}
+PARTS = ("mesh", "contour", "slice_z", "slice_x", "slice_y")
+PART_NAMES = {
+    "mesh": "Mesh",
+    "contour": "Contour",
+    "slice_z": "Slice Z",
+    "slice_x": "Slice X",
+    "slice_y": "Slice Y",
+}
+# Initial visibility of each part (the model itself must be visible too)
+PART_VISIBLE = {"mesh": 0, "contour": 1, "slice_z": 1, "slice_x": 1, "slice_y": 1}
+PART_REPRESENTATION = {
+    "mesh": Representation.Surface,
+    "contour": Representation.Surface,
+    "slice_z": Representation.SurfaceWithEdges,
+    "slice_x": Representation.SurfaceWithEdges,
+    "slice_y": Representation.SurfaceWithEdges,
+}
+PART_OPACITY = {"mesh": 1.0, "contour": 1.0, "slice_z": 0.9, "slice_x": 0.9, "slice_y": 0.9}
+# Default color map by array name, so grav/mag stand apart from the MT models
+ARRAY_PRESETS = {
+    "density": LookupTable.CoolToWarm,
+    "susceptibility": LookupTable.Turbo,
+}
+
+
+class ModelPipeline:
+    def __init__(self, idx, filename):
+        self.key = f"m{idx}"
+        self.filename = filename
+        self.label = os.path.splitext(filename)[0]
+        self.data = None
+        self.arrays = []
+        self.visible = idx == 0
+        self.part_visible = dict(PART_VISIBLE)
+        self.lut_min = 1.0
+        self.lut_max = 10000.0
+
+    @property
+    def loaded(self):
+        return self.data is not None
+
+    def name(self, suffix):
+        return f"{self.key}_{suffix}"
+
+    # State ------------------------------------------------------------------
+    def init_state(self):
+        # Placeholders so the UI has values before the model is loaded
+        state[self.name("array_list")] = []
+        state[self.name("color_array_idx")] = 0
+        state[self.name("color_preset")] = LookupTable.Rainbow
+        state[self.name("log_scale")] = True
+        state[self.name("colormap_min")] = self.lut_min
+        state[self.name("colormap_max")] = self.lut_max
+        state[self.name("contour_by_array_idx")] = 0
+        state[self.name("contour_value")] = 0.5
+        state[self.name("contour_min")] = 0.0
+        state[self.name("contour_max")] = 1.0
+        state[self.name("contour_step")] = 0.01
+        for part in PARTS:
+            state[self.name(f"{part}_representation")] = PART_REPRESENTATION[part]
+            state[self.name(f"{part}_opacity")] = PART_OPACITY[part]
+        for part in SLICE_NORMALS:
+            state[self.name(part)] = 0.5
+            state[self.name(f"{part}_min")] = 0.0
+            state[self.name(f"{part}_max")] = 1.0
+            state[self.name(f"{part}_step")] = 0.01
+
+    # Pipeline ---------------------------------------------------------------
+    def load(self):
+        if self.loaded:
+            return
+        self.data = read_model(self.filename)
+        self.arrays = extract_arrays(self.data)
+        self.actors = {}
+        self.mappers = {}
+
+        # Mesh
+        mapper = vtkDataSetMapper()
+        mapper.SetInputData(self.data)
+        self._add_part("mesh", mapper)
+
+        # Contour on point data: vtkContourFilter misreads cell scalars on structured grids
+        self.contour_point_data = vtkCellDataToPointData()
+        self.contour_point_data.PassCellDataOn()
+        self.contour_point_data.SetInputData(self.data)
+        self.contour = vtkContourFilter()
+        self.contour.SetInputConnection(self.contour_point_data.GetOutputPort())
+        mapper = vtkDataSetMapper()
+        mapper.SetInputConnection(self.contour.GetOutputPort())
+        self._add_part("contour", mapper)
+
+        # Slices, centered, with slider ranges matching the model bounds
+        xmin, xmax, ymin, ymax, zmin, zmax = self.data.GetBounds()
+        self.planes = {}
+        for part, (lo, hi) in (
+            ("slice_z", (zmin, zmax)),
+            ("slice_x", (xmin, xmax)),
+            ("slice_y", (ymin, ymax)),
+        ):
+            plane = vtkPlane()
+            plane.SetNormal(*SLICE_NORMALS[part])
+            cutter = vtkCutter()
+            cutter.SetCutFunction(plane)
+            cutter.SetInputData(self.data)
+            mapper = vtkDataSetMapper()
+            mapper.SetInputConnection(cutter.GetOutputPort())
+            self._add_part(part, mapper)
+            self.planes[part] = plane
+
+            mid = 0.5 * (lo + hi)
+            self.set_slice(part, mid)
+            state[self.name(f"{part}_min")] = lo
+            state[self.name(f"{part}_max")] = hi
+            state[self.name(f"{part}_step")] = (hi - lo) / 200.0 if hi > lo else 1.0
+            state[self.name(part)] = mid
+
+        self.scalar_bar = vtkScalarBarActor()
+        self.scalar_bar.UnconstrainedFontSizeOff()
+        self.scalar_bar.SetNumberOfLabels(8)
+        self.scalar_bar.SetVerticalTitleSeparation(10)
+        self.scalar_bar.SetBarRatio(self.scalar_bar.GetBarRatio() * 0.5)
+        renderer.AddActor(self.scalar_bar)
+
+        # Arrays: color and contour by the first array of the model
+        default_array = self.arrays[0]
+        print(
+            f"Loaded {self.filename}: coloring by {default_array.get('text')} "
+            f"with range {default_array.get('range')}"
+        )
+        state[self.name("array_list")] = self.arrays
+        state[self.name("color_array_idx")] = 0
+        state[self.name("contour_by_array_idx")] = 0
+        state[self.name("log_scale")] = default_array.get("range")[0] > 0
+        state[self.name("color_preset")] = ARRAY_PRESETS.get(
+            default_array.get("text").lower(), LookupTable.Rainbow
+        )
+        self.color_by(default_array)
+        self.contour_by(default_array)
+        self.update_visibility()
+
+    def _add_part(self, part, mapper):
+        mapper.SetUseLookupTableScalarRange(True)
+        actor = vtkActor()
+        actor.SetMapper(mapper)
+        update_representation(actor, state[self.name(f"{part}_representation")])
+        actor.GetProperty().SetOpacity(state[self.name(f"{part}_opacity")])
+        renderer.AddActor(actor)
+        self.actors[part] = actor
+        self.mappers[part] = mapper
+
+    def update_visibility(self):
+        if not self.loaded:
+            return
+        for part, actor in self.actors.items():
+            actor.SetVisibility(bool(self.visible and self.part_visible[part]))
+        self.scalar_bar.SetVisibility(self.visible)
+
+    # Color ------------------------------------------------------------------
+    def rebuild_lut(self):
+        _log = state[self.name("log_scale")]
+        lut = _make_lut(
+            state[self.name("color_preset")], self.lut_min, self.lut_max, _log
+        )
+        for mapper in self.mappers.values():
+            mapper.SetLookupTable(lut)
+            mapper.SetUseLookupTableScalarRange(True)
+        self.scalar_bar.SetLookupTable(lut)
+        _update_scalar_bar_labels(self.scalar_bar, _log, self.lut_min, self.lut_max)
+
+    def color_by(self, array):
+        _log = state[self.name("log_scale")]
+        self.lut_min, self.lut_max = array.get("range")
+        if _log and self.lut_min <= 0:
+            self.lut_min = 1e-6
+        for mapper in self.mappers.values():
+            _set_scalar_mode(mapper, array)
+        self.scalar_bar.SetTitle(f"{array.get('text')} ({self.label[:20]})")
+        state[self.name("colormap_min")] = self.lut_min
+        state[self.name("colormap_max")] = self.lut_max
+        self.rebuild_lut()
+
+    def set_color_range(self, vmin, vmax):
+        if state[self.name("log_scale")] and vmin <= 0:
+            vmin = 1e-6
+        if vmax <= vmin:
+            return
+        self.lut_min, self.lut_max = vmin, vmax
+        self.rebuild_lut()
+
+    # Contour / slices -------------------------------------------------------
+    def contour_by(self, array):
+        contour_min, contour_max = array.get("range")
+        contour_value = 0.5 * (contour_max + contour_min)
+        # Cell arrays are interpolated to points by contour_point_data
+        self.contour.SetInputArrayToProcess(
+            0, 0, 0, vtkDataObject.FIELD_ASSOCIATION_POINTS, array.get("text")
+        )
+        self.contour.SetValue(0, float(contour_value))
+
+        state[self.name("contour_min")] = contour_min
+        state[self.name("contour_max")] = contour_max
+        state[self.name("contour_value")] = contour_value
+        state[self.name("contour_step")] = max(1e-9, 0.01 * (contour_max - contour_min))
+
+    def set_slice(self, part, value):
+        origin = [0.0, 0.0, 0.0]
+        origin[SLICE_NORMALS[part].index(1)] = float(value)
+        self.planes[part].SetOrigin(*origin)
+
+    # Callbacks --------------------------------------------------------------
+    def register_callbacks(self):
+        def on(suffix, fn):
+            key = self.name(suffix)
+
+            @state.change(key)
+            def _callback(**kwargs):
+                if self.loaded:
+                    fn(kwargs[key])
+                    ctrl.view_update()
+
+        on("color_array_idx", lambda idx: self.color_by(self.arrays[idx]))
+        on("color_preset", lambda _: self.rebuild_lut())
+        on("log_scale", lambda _: self.rebuild_lut())
+        on("contour_by_array_idx", lambda idx: self.contour_by(self.arrays[idx]))
+        on("contour_value", lambda value: self.contour.SetValue(0, float(value)))
+
+        @state.change(self.name("colormap_min"), self.name("colormap_max"))
+        def _colormap_range(**kwargs):
+            if not self.loaded:
+                return
+            try:
+                vmin = float(kwargs[self.name("colormap_min")])
+                vmax = float(kwargs[self.name("colormap_max")])
+            except (ValueError, TypeError):
+                return
+            self.set_color_range(vmin, vmax)
+            ctrl.view_update()
+
+        for part in PARTS:
+            on(
+                f"{part}_representation",
+                lambda mode, part=part: update_representation(self.actors[part], mode),
+            )
+            on(
+                f"{part}_opacity",
+                lambda value, part=part: self.actors[part]
+                .GetProperty()
+                .SetOpacity(value),
+            )
+        for part in SLICE_NORMALS:
+            on(part, lambda value, part=part: self.set_slice(part, value))
+
+
+models = [ModelPipeline(i, f) for i, f in enumerate(model_files)]
+models_by_key = {m.key: m for m in models}
+for _model in models:
+    _model.init_state()
+    _model.register_callbacks()
+
+
+def update_scene():
+    """Fit cube axes, orientation axes, sites and scalar bars to the visible models."""
+    visible = [m for m in models if m.loaded and m.visible]
+    if not visible:
+        return
+
+    all_bounds = [m.data.GetBounds() for m in visible]
+    bounds = [
+        min(b[0] for b in all_bounds),
+        max(b[1] for b in all_bounds),
+        min(b[2] for b in all_bounds),
+        max(b[3] for b in all_bounds),
+        min(b[4] for b in all_bounds),
+        max(b[5] for b in all_bounds),
+    ]
+    cube_axes.SetBounds(bounds)
+
+    R = max(bounds[1] - bounds[0], bounds[3] - bounds[2], bounds[5] - bounds[4])
+    _axis_scale = R * 0.08
+    axes.SetScale(_axis_scale, _axis_scale, _axis_scale)
+
+    for _idx, (_x, _y) in enumerate(sites_xy):
+        sites_pts.SetPoint(_idx, _x, _y, bounds[4])
+    sites_pts.Modified()
+
+    # Scalar bars: a single one spans the height, otherwise two per column
+    # (top and bottom), with extra columns stepping in from the right edge
+    for k, m in enumerate(visible):
+        column, row = divmod(k, 2)
+        x = 0.89 - 0.12 * column
+        if len(visible) == 1:
+            m.scalar_bar.SetPosition(x, 0.1)
+            m.scalar_bar.SetPosition2(0.1, 0.8)
+        else:
+            m.scalar_bar.SetPosition(x, 0.53 if row == 0 else 0.05)
+            m.scalar_bar.SetPosition2(0.1, 0.42)
+
+
+def reset_camera_to(model):
+    xmin, xmax, ymin, ymax, zmin, zmax = model.data.GetBounds()
+    cx = 0.5 * (xmin + xmax)
+    cy = 0.5 * (ymin + ymax)
+    cz = 0.5 * (zmin + zmax)
+    R = max(xmax - xmin, ymax - ymin, zmax - zmin)  # model size scale
+
+    renderer.ResetCamera()
+    camera = renderer.GetActiveCamera()
+    camera.SetFocalPoint(cx, cy, cz)
+
+    # Z-down convention: surface (small z) at top, depth (large z) at bottom
+    camera.SetPosition(cx, cy - 2.5 * R, cz - 1.2 * R)
+    camera.SetViewUp(0, 0, -1)
+
+    renderer.ResetCameraClippingRange()
+
+
+# Initial model: first file in the data folder
+models[0].load()
+update_scene()
+reset_camera_to(models[0])
+
+
+# -----------------------------------------------------------------------------
+# Pipeline tree
+# -----------------------------------------------------------------------------
+# Models whose parts are listed in the tree; clicking a model row toggles it
+expanded_models = {models[0].key}
+
+
+def build_pipeline():
+    pipeline = [
+        {"id": "sites", "parent": "0", "visible": int(sites_actor.GetVisibility()), "name": "Sites"}
+    ]
+    for m in models:
+        expanded = m.key in expanded_models
+        pipeline.append(
+            {
+                "id": m.key,
+                "parent": "0",
+                "visible": int(m.visible),
+                "name": f"{'▾' if expanded else '▸'} {m.label}",
+            }
+        )
+        if not expanded:
+            continue
+        for part in PARTS:
+            pipeline.append(
+                {
+                    "id": m.name(part),
+                    "parent": m.key,
+                    "visible": int(m.part_visible[part]),
+                    "name": PART_NAMES[part],
+                }
+            )
+    return pipeline
+
+
+def _find_model(_id):
+    """Map a tree id to (model, part); part is None for the model node itself."""
+    if _id in models_by_key:
+        return models_by_key[_id], None
+    key, _, part = _id.partition("_")
+    if key in models_by_key and part in PARTS:
+        return models_by_key[key], part
+    return None, None
+
+
+def actives_change(ids):
+    _id = ids[0]
+    model, part = _find_model(_id)
+    if model is not None:
+        if not model.loaded:
+            model.load()
+            ctrl.view_update()
+        if part is None:
+            expanded_models.symmetric_difference_update({model.key})
+            state.pipeline = build_pipeline()
+            # Clear the selection so clicking the same model again toggles it back
+            state.pipeline_actives = []
+    state.active_ui = _id
+
+
+def visibility_change(event):
+    _id = event["id"]
+    _visibility = bool(event["visible"])
+
+    if _id == "sites":
+        sites_actor.SetVisibility(_visibility)
+    else:
+        model, part = _find_model(_id)
+        if model is None:
+            return
+        if part is None:
+            model.visible = _visibility
+            if _visibility:
+                model.load()
+        else:
+            model.part_visible[part] = _visibility
+        model.update_visibility()
+        update_scene()
+
+    state.pipeline = build_pipeline()
+    ctrl.view_update()
 
 
 # -----------------------------------------------------------------------------
@@ -510,171 +821,6 @@ def use_preset(preset):
 @state.change("cube_axes_visibility")
 def update_cube_axes_visibility(cube_axes_visibility, **kwargs):
     cube_axes.SetVisibility(cube_axes_visibility)
-    ctrl.view_update()
-
-
-def actives_change(ids):
-    _id = ids[0]
-
-    if _id == "1":
-        state.active_ui = "sites"
-    elif _id == "2":
-        state.active_ui = "mesh"
-    elif _id == "3":
-        state.active_ui = "contour"
-    elif _id == "4":
-        state.active_ui = "slice_z"
-    elif _id == "5":
-        state.active_ui = "slice_x"
-    elif _id == "6":
-        state.active_ui = "slice_y"
-    else:
-        state.active_ui = "nothing"
-
-
-def visibility_change(event):
-    _id = event["id"]
-    _visibility = event["visible"]
-
-    if _id == "1":
-        sites_actor.SetVisibility(_visibility)
-    elif _id == "2":
-        mesh_actor.SetVisibility(_visibility)
-    elif _id == "3":
-        contour_actor.SetVisibility(_visibility)
-    elif _id == "4":
-        z_actor.SetVisibility(_visibility)
-    elif _id == "5":
-        x_actor.SetVisibility(_visibility)
-    elif _id == "6":
-        y_actor.SetVisibility(_visibility)
-    ctrl.view_update()
-
-
-# Representation
-@state.change("mesh_representation")
-def _mesh_rep(mesh_representation, **kwargs):
-    update_representation(mesh_actor, mesh_representation)
-    ctrl.view_update()
-
-
-@state.change("slice_z_representation")
-def _z_rep(slice_z_representation, **kwargs):
-    update_representation(z_actor, slice_z_representation)
-    ctrl.view_update()
-
-
-@state.change("slice_x_representation")
-def _x_rep(slice_x_representation, **kwargs):
-    update_representation(x_actor, slice_x_representation)
-    ctrl.view_update()
-
-
-@state.change("slice_y_representation")
-def _y_rep(slice_y_representation, **kwargs):
-    update_representation(y_actor, slice_y_representation)
-    ctrl.view_update()
-
-
-@state.change("contour_representation")
-def _cont_rep(contour_representation, **kwargs):
-    update_representation(contour_actor, contour_representation)
-    ctrl.view_update()
-
-
-# Color by (mesh + slices + contour share same options)
-@state.change("mesh_color_array_idx")
-def _mesh_color(mesh_color_array_idx, **kwargs):
-    array = dataset_arrays[mesh_color_array_idx]
-    # Apply to mesh + slices + contour for consistency
-    for a in (mesh_actor, z_actor, x_actor, y_actor, contour_actor):
-        color_by_array(a, array)
-    ctrl.view_update()
-
-
-# Colormap preset / log scale (mesh lut is shared, so one change affects everything)
-@state.change("mesh_color_preset")
-def _mesh_preset(mesh_color_preset, **kwargs):
-    use_preset(mesh_color_preset)
-    ctrl.view_update()
-
-
-@state.change("log_scale")
-def _log_scale(log_scale, **kwargs):
-    _preset = getattr(state, "mesh_color_preset", LookupTable.Rainbow)
-    _apply_lut(_make_lut(preset=_preset, vmin=_lut_min, vmax=_lut_max, log_scale=log_scale))
-    _update_scalar_bar_labels(log_scale, _lut_min, _lut_max)
-    ctrl.view_update()
-
-
-@state.change("colormap_min", "colormap_max")
-def _colormap_range(colormap_min, colormap_max, **kwargs):
-    global _lut_min, _lut_max
-    try:
-        vmin = float(colormap_min)
-        vmax = float(colormap_max)
-    except (ValueError, TypeError):
-        return
-    if vmin <= 0:
-        vmin = 1e-6
-    if vmax <= vmin:
-        return
-    _lut_min = vmin
-    _lut_max = vmax
-    _log = getattr(state, "log_scale", False)
-    _preset = getattr(state, "mesh_color_preset", LookupTable.Rainbow)
-    _apply_lut(_make_lut(preset=_preset, vmin=_lut_min, vmax=_lut_max, log_scale=_log))
-    _update_scalar_bar_labels(_log, _lut_min, _lut_max)
-    ctrl.view_update()
-
-
-# Opacity
-@state.change("mesh_opacity")
-def _mesh_op(mesh_opacity, **kwargs):
-    mesh_actor.GetProperty().SetOpacity(mesh_opacity)
-    ctrl.view_update()
-
-
-@state.change("slice_z_opacity")
-def _z_op(slice_z_opacity, **kwargs):
-    z_actor.GetProperty().SetOpacity(slice_z_opacity)
-    ctrl.view_update()
-
-
-@state.change("slice_x_opacity")
-def _x_op(slice_x_opacity, **kwargs):
-    x_actor.GetProperty().SetOpacity(slice_x_opacity)
-    ctrl.view_update()
-
-
-@state.change("slice_y_opacity")
-def _y_op(slice_y_opacity, **kwargs):
-    y_actor.GetProperty().SetOpacity(slice_y_opacity)
-    ctrl.view_update()
-
-
-@state.change("contour_opacity")
-def _cont_op(contour_opacity, **kwargs):
-    contour_actor.GetProperty().SetOpacity(contour_opacity)
-    ctrl.view_update()
-
-
-# Slice positions (world coordinates)
-@state.change("slice_z")
-def _z_pos(slice_z, **kwargs):
-    z_plane.SetOrigin(0, 0, float(slice_z))
-    ctrl.view_update()
-
-
-@state.change("slice_x")
-def _x_pos(slice_x, **kwargs):
-    x_plane.SetOrigin(float(slice_x), 0, 0)
-    ctrl.view_update()
-
-
-@state.change("slice_y")
-def _y_pos(slice_y, **kwargs):
-    y_plane.SetOrigin(0, float(slice_y), 0)
     ctrl.view_update()
 
 
@@ -687,29 +833,6 @@ def _sites_ps(sites_point_size, **kwargs):
 @state.change("sites_opacity")
 def _sites_op(sites_opacity, **kwargs):
     sites_actor.GetProperty().SetOpacity(sites_opacity)
-    ctrl.view_update()
-
-
-# Contour value
-@state.change("contour_by_array_idx")
-def update_contour_by(contour_by_array_idx, **kwargs):
-    array = dataset_arrays[contour_by_array_idx]
-    contour_min, contour_max = array.get("range")
-    contour_step = max(1e-9, 0.01 * (contour_max - contour_min))
-    contour_value = 0.5 * (contour_max + contour_min)
-    contour.SetInputArrayToProcess(0, 0, 0, array.get("type"), array.get("text"))
-    contour.SetValue(0, float(contour_value))
-
-    state.contour_min = contour_min
-    state.contour_max = contour_max
-    state.contour_value = contour_value
-    state.contour_step = contour_step
-    ctrl.view_update()
-
-
-@state.change("contour_value")
-def update_contour_value(contour_value, **kwargs):
-    contour.SetValue(0, float(contour_value))
     ctrl.view_update()
 
 
@@ -739,17 +862,8 @@ def standard_buttons():
 
 def pipeline_widget():
     trame.GitTree(
-        sources=(
-            "pipeline",
-            [
-                {"id": "1", "parent": "0", "visible": 1, "name": "Sites"},
-                {"id": "2", "parent": "0", "visible": 0, "name": "Mesh"},
-                {"id": "3", "parent": "2", "visible": 1, "name": "Contour"},
-                {"id": "4", "parent": "2", "visible": 1, "name": "Slice Z"},
-                {"id": "5", "parent": "2", "visible": 1, "name": "Slice X"},
-                {"id": "6", "parent": "2", "visible": 1, "name": "Slice Y"},
-            ],
-        ),
+        sources=("pipeline", build_pipeline()),
+        actives=("pipeline_actives", []),
         actives_change=(actives_change, "[$event]"),
         visibility_change=(visibility_change, "[$event]"),
     )
@@ -768,11 +882,9 @@ def ui_card(title, ui_name):
     return content
 
 
-def common_representation_select(
-    v_model_name, default_value=Representation.SurfaceWithEdges
-):
+def common_representation_select(v_model_name):
     vuetify.VSelect(
-        v_model=(v_model_name, default_value),
+        v_model=(v_model_name,),
         items=(
             "representations",
             [
@@ -787,6 +899,20 @@ def common_representation_select(
         dense=True,
         outlined=True,
         classes="pt-1",
+    )
+
+
+def opacity_slider(v_model_name):
+    vuetify.VSlider(
+        v_model=(v_model_name,),
+        min=0,
+        max=1,
+        step=0.05,
+        label="Opacity",
+        classes="mt-1",
+        hide_details=True,
+        dense=True,
+        thumb_label=True,
     )
 
 
@@ -816,16 +942,21 @@ def sites_card():
         )
 
 
-def mesh_card():
-    with ui_card(title="Mesh", ui_name="mesh"):
-        common_representation_select("mesh_representation", Representation.Surface)
+def model_card(m):
+    with ui_card(title=m.label, ui_name=m.key):
+        vuetify.VCardText(m.filename, classes="pa-0 text-caption")
+
+
+def mesh_card(m):
+    with ui_card(title=f"Mesh - {m.label}", ui_name=m.name("mesh")):
+        common_representation_select(m.name("mesh_representation"))
 
         with vuetify.VRow(classes="pt-2", dense=True):
             with vuetify.VCol(cols="6"):
                 vuetify.VSelect(
                     label="Color by",
-                    v_model=("mesh_color_array_idx", 0),
-                    items=("array_list", dataset_arrays),
+                    v_model=(m.name("color_array_idx"),),
+                    items=(m.name("array_list"),),
                     hide_details=True,
                     dense=True,
                     outlined=True,
@@ -834,7 +965,7 @@ def mesh_card():
             with vuetify.VCol(cols="6"):
                 vuetify.VSelect(
                     label="Colormap",
-                    v_model=("mesh_color_preset", LookupTable.Rainbow),
+                    v_model=(m.name("color_preset"),),
                     items=(
                         "colormaps",
                         [
@@ -853,7 +984,7 @@ def mesh_card():
                 )
 
         vuetify.VCheckbox(
-            v_model=("log_scale", True),
+            v_model=(m.name("log_scale"),),
             label="Log scale",
             dense=True,
             hide_details=True,
@@ -863,7 +994,7 @@ def mesh_card():
         with vuetify.VRow(classes="pt-1", dense=True):
             with vuetify.VCol(cols="6"):
                 vuetify.VTextField(
-                    v_model=("colormap_min", _lut_min),
+                    v_model=(m.name("colormap_min"),),
                     label="Color min",
                     type="number",
                     hide_details=True,
@@ -873,7 +1004,7 @@ def mesh_card():
                 )
             with vuetify.VCol(cols="6"):
                 vuetify.VTextField(
-                    v_model=("colormap_max", _lut_max),
+                    v_model=(m.name("colormap_max"),),
                     label="Color max",
                     type="number",
                     hide_details=True,
@@ -882,25 +1013,15 @@ def mesh_card():
                     classes="pt-1",
                 )
 
-        vuetify.VSlider(
-            v_model=("mesh_opacity", 1.0),
-            min=0,
-            max=1,
-            step=0.05,
-            label="Opacity",
-            classes="mt-1",
-            hide_details=True,
-            dense=True,
-            thumb_label=True,
-        )
+        opacity_slider(m.name("mesh_opacity"))
 
 
-def contour_card():
-    with ui_card(title="Contour", ui_name="contour"):
+def contour_card(m):
+    with ui_card(title=f"Contour - {m.label}", ui_name=m.name("contour")):
         vuetify.VSelect(
             label="Contour by",
-            v_model=("contour_by_array_idx", 0),
-            items=("array_list", dataset_arrays),
+            v_model=(m.name("contour_by_array_idx"),),
+            items=(m.name("array_list"),),
             hide_details=True,
             dense=True,
             outlined=True,
@@ -908,10 +1029,10 @@ def contour_card():
         )
 
         vuetify.VSlider(
-            v_model=("contour_value", contour_value),
-            min=("contour_min", default_min),
-            max=("contour_max", default_max),
-            step=("contour_step", max(1e-9, 0.01 * (default_max - default_min))),
+            v_model=(m.name("contour_value"),),
+            min=(m.name("contour_min"),),
+            max=(m.name("contour_max"),),
+            step=(m.name("contour_step"),),
             label="Value",
             classes="my-1",
             thumb_label=True,
@@ -919,68 +1040,48 @@ def contour_card():
             dense=True,
         )
 
-        common_representation_select("contour_representation", Representation.Surface)
-
-        vuetify.VSlider(
-            v_model=("contour_opacity", 1.0),
-            min=0,
-            max=1,
-            step=0.05,
-            label="Opacity",
-            classes="mt-1",
-            hide_details=True,
-            dense=True,
-            thumb_label=True,
-        )
+        common_representation_select(m.name("contour_representation"))
+        opacity_slider(m.name("contour_opacity"))
 
 
-def slice_card(
-    title,
-    ui_name,
-    slice_axis,
-    slider_model,
-    slider_min,
-    slider_max,
-    rep_model,
-    op_model,
-    min_btn_click,
-    mid_btn_click,
-    max_btn_click,
-):
-    with ui_card(title=title, ui_name=ui_name):
-        common_representation_select(rep_model, Representation.SurfaceWithEdges)
+def slice_card(m, part):
+    # Slider range comes from the state set by ModelPipeline.load()
+    slider_model = m.name(part)
+    slider_min = f"{slider_model}_min"
+    slider_max = f"{slider_model}_max"
+    with ui_card(title=f"{PART_NAMES[part]} - {m.label}", ui_name=slider_model):
+        common_representation_select(m.name(f"{part}_representation"))
 
         with vuetify.VRow(dense=True, classes="pt-1"):
             with vuetify.VCol(cols="4"):
-                vuetify.VBtn("Min", small=True, block=True, click=min_btn_click)
+                vuetify.VBtn(
+                    "Min", small=True, block=True, click=f"{slider_model}={slider_min}"
+                )
             with vuetify.VCol(cols="4"):
-                vuetify.VBtn("Mid", small=True, block=True, click=mid_btn_click)
+                vuetify.VBtn(
+                    "Mid",
+                    small=True,
+                    block=True,
+                    click=f"{slider_model}=0.5*({slider_min}+{slider_max})",
+                )
             with vuetify.VCol(cols="4"):
-                vuetify.VBtn("Max", small=True, block=True, click=max_btn_click)
+                vuetify.VBtn(
+                    "Max", small=True, block=True, click=f"{slider_model}={slider_max}"
+                )
 
         vuetify.VSlider(
-            v_model=(slider_model, 0.5 * (slider_min + slider_max)),
-            min=slider_min,
-            max=slider_max,
-            step=(slider_max - slider_min) / 200.0 if slider_max > slider_min else 1.0,
-            label=f"{slice_axis} position",
+            v_model=(slider_model,),
+            min=(slider_min,),
+            max=(slider_max,),
+            step=(f"{slider_model}_step",),
+            label=f"{PART_NAMES[part][-1]} position",
             classes="mt-1",
             hide_details=True,
             dense=True,
             thumb_label=True,
         )
 
-        vuetify.VSlider(
-            v_model=(op_model, 0.9),
-            min=0,
-            max=1,
-            step=0.05,
-            label="Opacity",
-            classes="mt-1",
-            hide_details=True,
-            dense=True,
-            thumb_label=True,
-        )
+        opacity_slider(m.name(f"{part}_opacity"))
 
 
 # -----------------------------------------------------------------------------
@@ -998,49 +1099,12 @@ with SinglePageWithDrawerLayout(server) as layout:
         drawer.width = 340
         pipeline_widget()
         vuetify.VDivider(classes="mb-2")
-        mesh_card()
-        contour_card()
-
-        # Slices with quick buttons (min/mid/max)
-        slice_card(
-            title="Slice Z",
-            ui_name="slice_z",
-            slice_axis="Z",
-            slider_model="slice_z",
-            slider_min=zmin,
-            slider_max=zmax,
-            rep_model="slice_z_representation",
-            op_model="slice_z_opacity",
-            min_btn_click=f"slice_z={zmin}",
-            mid_btn_click=f"slice_z={(0.5*(zmin+zmax))}",
-            max_btn_click=f"slice_z={zmax}",
-        )
-        slice_card(
-            title="Slice X",
-            ui_name="slice_x",
-            slice_axis="X",
-            slider_model="slice_x",
-            slider_min=xmin,
-            slider_max=xmax,
-            rep_model="slice_x_representation",
-            op_model="slice_x_opacity",
-            min_btn_click=f"slice_x={xmin}",
-            mid_btn_click=f"slice_x={(0.5*(xmin+xmax))}",
-            max_btn_click=f"slice_x={xmax}",
-        )
-        slice_card(
-            title="Slice Y",
-            ui_name="slice_y",
-            slice_axis="Y",
-            slider_model="slice_y",
-            slider_min=ymin,
-            slider_max=ymax,
-            rep_model="slice_y_representation",
-            op_model="slice_y_opacity",
-            min_btn_click=f"slice_y={ymin}",
-            mid_btn_click=f"slice_y={(0.5*(ymin+ymax))}",
-            max_btn_click=f"slice_y={ymax}",
-        )
+        for _model in models:
+            model_card(_model)
+            mesh_card(_model)
+            contour_card(_model)
+            for _part in SLICE_NORMALS:
+                slice_card(_model, _part)
         sites_card()
 
     with layout.content:

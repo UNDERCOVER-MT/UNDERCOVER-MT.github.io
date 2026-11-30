@@ -160,6 +160,109 @@ body,
   background: #000;
 }
 
+.background-marker-host {
+  background: transparent;
+  border: 0;
+}
+
+.background-map-symbol,
+.background-legend-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-family: Arial, sans-serif;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+}
+
+.background-map-symbol {
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.9));
+}
+
+.background-legend-symbol {
+  margin-right: 2px;
+  vertical-align: middle;
+}
+
+.symbol-borehole {
+  color: #b45309;
+  font-size: 19px;
+}
+
+.symbol-deposit {
+  color: #d97706;
+  font-size: 16px;
+  -webkit-text-stroke: 1px #5d3b00;
+}
+
+.symbol-ip {
+  color: #5e35b1;
+  font-size: 20px;
+}
+
+.legend-area {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.area-background-skytem {
+  background: rgba(65, 179, 163, 0.2);
+  border: 2px dashed #087f8c;
+}
+
+.area-background-vtem {
+  background: rgba(139, 92, 246, 0.16);
+  border: 2px dotted #6d28d9;
+}
+
+.area-background-gtk-airborne {
+  background: rgba(249, 115, 22, 0.14);
+  border: 2px dashed #c2410c;
+}
+
+.background-count {
+  margin-left: 4px;
+  color: #64748b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.background-popup strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #164e63;
+}
+
+.background-popup table {
+  border-collapse: collapse;
+  min-width: 190px;
+  font-size: 13px;
+}
+
+.background-popup th,
+.background-popup td {
+  padding: 3px 8px 3px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.background-popup td {
+  overflow-wrap: anywhere;
+}
+
+.background-popup th {
+  color: #475569;
+  font-weight: 600;
+}
+
 .seismic-triangle {
   width: 0;
   height: 0;

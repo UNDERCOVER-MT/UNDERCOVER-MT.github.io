@@ -18,7 +18,7 @@ var map = L.map('map', {
     center: L.latLng([66, 28.2]),
     attributionControl: true,
     popupMovable: true,
-    closePopupOnClick: false,
+    closePopupOnClick: true,
     contextmenu: true,
     contextmenuItems: [{
         text: 'Close all popups',
@@ -33,9 +33,6 @@ var map = L.map('map', {
     },
 });
 L.control.locate().addTo(map);
-
-L.Popup.prototype.options.autoClose = false;
-L.Popup.prototype.options.closeOnClick = false;
 
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" title="A JavaScript library for interactive maps">Leaflet ' + L.version + '</a>');
 
@@ -546,13 +543,148 @@ var seismicBbLayer = createSeismicLayer(seismic_BroadBand, {
     size: 14
 });
 
+// Background reference data. These layers intentionally contain locations and a
+// small set of identifying fields only; the full source datasets remain outside
+// the WebGIS project.
+const backgroundDataLocations = {
+    boreholes: 'GTK_BASIC_LISENCE_DATA/DRILLING_DATA_PRODUCT/bedrock_drilling/bedrock_drilling.gdb',
+    mineralDeposits: 'GTK_BASIC_LISENCE_DATA/Mineral_deposits/mineral_deposit_finland.gdb',
+    skyTem: 'Latitude66_data/Lat66_Data_for_ConsortiumPartners/Airborne/H camp SkyTEM/Planning/North KSB SkyTEM Flight Coverage WGS84/North KSB SkyTEM Flight Coverage WGS84 v2.shp',
+    vtem: 'Latitude66_data/Lat66_Data_for_ConsortiumPartners/Airborne/KSB_VTEM__DragonMining_EPSG_3067',
+    gtkAirborne: 'Latitude66_data/Lat66_Data_for_ConsortiumPartners/Airborne/OKU_GTK aero EM - Polar Mining Oy EM MAG VLF maps 2003',
+    ipElectrodes: 'Latitude66_data/Lat66_Data_for_ConsortiumPartners/Ground/IP Data/K-campN_IP_2DIP_2021-10_GRM/Products/K2K6_2DIP_electrode_locations.shp'
+};
+
+const boreholeLocationLayer = L.geoJSON(null, {
+    attribution: 'Background data &copy; Geological Survey of Finland (GTK)',
+    pointToLayer: function (_feature, latlng) {
+        return L.marker(latlng, {
+            icon: backgroundSymbolIcon('symbol-borehole', '&times;', 'Borehole')
+        });
+    },
+    onEachFeature: function (feature, layer) {
+        const p = feature.properties || {};
+        layer.bindPopup(backgroundPopup('Borehole', [
+            ['Hole ID', p.HOLE_ID],
+            ['Year', p.DRILLING_YEAR],
+            ['Length', formatValue(p.HOLE_LENGTH, ' m')],
+            ['Target', p.TARGET_NAME],
+            ['Location', p.LOCATION],
+            ['Organisation', p.ORGANIZATION],
+            ['Data location', backgroundDataLocations.boreholes]
+        ]));
+    }
+});
+
+const mineralDepositLocationLayer = L.geoJSON(null, {
+    attribution: 'Background data &copy; Geological Survey of Finland (GTK)',
+    pointToLayer: function (_feature, latlng) {
+        return L.marker(latlng, {
+            icon: backgroundSymbolIcon('symbol-deposit', '&#9660;', 'Mineral deposit')
+        });
+    },
+    onEachFeature: function (feature, layer) {
+        const p = feature.properties || {};
+        layer.bindPopup(backgroundPopup('Mineral deposit', [
+            ['Name', p.Name],
+            ['Commodity', p.Commodity],
+            ['Status', p.Mine_status],
+            ['Occurrence', p.Ocurrence_type],
+            ['Data location', backgroundDataLocations.mineralDeposits]
+        ]));
+    }
+});
+
+const skyTemCoverageLayer = L.geoJSON(null, {
+    attribution: 'SkyTEM survey &copy; Latitude 66 Cobalt',
+    style: {
+        color: '#087f8c',
+        weight: 2,
+        dashArray: '7 5',
+        fillColor: '#41b3a3',
+        fillOpacity: 0.12
+    },
+    onEachFeature: function (_feature, layer) {
+        layer.bindPopup(backgroundPopup('SkyTEM survey', [
+            ['Dataset', 'North KSB SkyTEM survey'],
+            ['Content', 'Survey footprint only'],
+            ['Data location', backgroundDataLocations.skyTem]
+        ]));
+    }
+});
+
+const vtemFootprintLayer = L.geoJSON(null, {
+    attribution: 'KSB VTEM survey archive &copy; Dragon Mining',
+    style: {
+        color: '#6d28d9',
+        weight: 2,
+        dashArray: '3 5',
+        fillColor: '#8b5cf6',
+        fillOpacity: 0.1
+    },
+    onEachFeature: function (feature, layer) {
+        const p = feature.properties || {};
+        layer.bindPopup(backgroundPopup('VTEM survey', [
+            ['Dataset', p.survey],
+            ['Block', p.block],
+            ['Content', p.content],
+            ['Data location', backgroundDataLocations.vtem]
+        ]));
+    }
+});
+
+const gtkAirborneFootprintLayer = L.geoJSON(null, {
+    attribution: 'Airborne survey archive &copy; Geological Survey of Finland (GTK)',
+    style: {
+        color: '#c2410c',
+        weight: 2,
+        dashArray: '9 4',
+        fillColor: '#f97316',
+        fillOpacity: 0.08
+    },
+    onEachFeature: function (feature, layer) {
+        const p = feature.properties || {};
+        layer.bindPopup(backgroundPopup('GTK airborne survey', [
+            ['Dataset', p.survey],
+            ['Block', p.block],
+            ['Year', p.year],
+            ['Content', p.content],
+            ['Data location', backgroundDataLocations.gtkAirborne]
+        ]));
+    }
+});
+
+const ipElectrodeLocationLayer = L.geoJSON(null, {
+    attribution: 'Ground IP survey locations &copy; Latitude 66 Cobalt',
+    pointToLayer: function (_feature, latlng) {
+        return L.marker(latlng, {
+            icon: backgroundSymbolIcon('symbol-ip', '+', 'Ground IP electrode')
+        });
+    },
+    onEachFeature: function (feature, layer) {
+        const p = feature.properties || {};
+        layer.bindPopup(backgroundPopup('Ground IP electrode', [
+            ['Station ID', p.ID],
+            ['Survey layer', p.layer],
+            ['Data location', backgroundDataLocations.ipElectrodes]
+        ]));
+    }
+});
+
+loadBackgroundLayer('data/background_boreholes.geojson', boreholeLocationLayer, 'borehole locations');
+loadBackgroundLayer('data/background_mineral_deposits.geojson', mineralDepositLocationLayer, 'mineral deposits');
+loadBackgroundLayer('data/background_skytem_coverage.geojson', skyTemCoverageLayer, 'SkyTEM survey');
+loadBackgroundLayer('data/background_vtem_footprints.geojson', vtemFootprintLayer, 'VTEM survey footprints');
+loadBackgroundLayer('data/background_gtk_airborne_footprints.geojson', gtkAirborneFootprintLayer, 'GTK airborne survey footprints');
+loadBackgroundLayer('data/background_ip_electrodes.geojson', ipElectrodeLocationLayer, 'ground IP locations');
+
 
 var baseLayers = []; // (optional)
 
 var groupedOverlays = [
     {
         group: "Airborne EM",
-        collapsed: true,
+        collapsed: false,
         layers: [
             {
                 name: "<span class='legend-rect rect-afmag'></span> AFMAG<i class='fa fa-info-circle metadata-info-icon' data-layer='AFMAG' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
@@ -571,17 +703,17 @@ var groupedOverlays = [
         collapsed: false,
         layers: [
             {
-                name: "<span class='legend-dot dot-batCircle'></span> BatCircle<i class='fa fa-info-circle metadata-info-icon' data-layer='MT_BatCircle' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span class='legend-dot dot-batCircle'></span> BatCircle<i class='fa fa-info-circle metadata-info-icon' data-layer='MT_BatCircle' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(mtLayer_BatCircle),
                 layer: mtLayer_BatCircle,
                 active: true,
             },
             {
-                name: "<span class='legend-dot dot-2024'></span> 2025<i class='fa fa-info-circle metadata-info-icon' data-layer='MT_2024' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span class='legend-dot dot-2024'></span> 2025<i class='fa fa-info-circle metadata-info-icon' data-layer='MT_2024' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(mtLayer_2024),
                 layer: mtLayer_2024,
                 active: true,
             },
             {
-                name: "<span class='legend-dot dot-2026'></span>  2026<i class='fa fa-info-circle metadata-info-icon' data-layer='MT_2026' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span class='legend-dot dot-2026'></span>  2026<i class='fa fa-info-circle metadata-info-icon' data-layer='MT_2026' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(mtLayer_2026),
                 layer: mtLayer_2026,
                 active: true,
             },
@@ -589,25 +721,25 @@ var groupedOverlays = [
     },
     {
         group: "CSEM",
-        collapsed: true,
+        collapsed: false,
         layers: [
             {
-                name: "<span style='color:#e67e22; font-size:14px; margin-right:5px;'>★</span> 3D IP Receivers<i class='fa fa-info-circle metadata-info-icon' data-layer='3D IP Receivers' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span style='color:#e67e22; font-size:14px; margin-right:5px;'>★</span> 3D IP Receivers<i class='fa fa-info-circle metadata-info-icon' data-layer='3D IP Receivers' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(csemIpRxLayer),
                 layer: csemIpRxLayer,
                 active: false,
             },
             {
-                name: "<span style='color:#8e44ad; font-size:14px; margin-right:5px;'>★</span> 3D IP TX Electrodes<i class='fa fa-info-circle metadata-info-icon' data-layer='3D IP TX Electrodes' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span style='color:#8e44ad; font-size:14px; margin-right:5px;'>★</span> 3D IP TX Electrodes<i class='fa fa-info-circle metadata-info-icon' data-layer='3D IP TX Electrodes' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(csemIpTxLayer),
                 layer: csemIpTxLayer,
                 active: false,
             },
             {
-                name: "<span style='color:#e91e63; font-size:14px; margin-right:5px;'>★</span> ExtrEM Receivers<i class='fa fa-info-circle metadata-info-icon' data-layer='ExtrEM Receivers' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span style='color:#e91e63; font-size:14px; margin-right:5px;'>★</span> ExtrEM Receivers<i class='fa fa-info-circle metadata-info-icon' data-layer='ExtrEM Receivers' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(extremRxLayer),
                 layer: extremRxLayer,
                 active: true,
             },
             {
-                name: "<svg width='18' height='10' style='vertical-align:middle; margin-right:5px;'><line x1='0' y1='5' x2='18' y2='5' stroke='#c0392b' stroke-width='3'/></svg> ExtrEM TX Lines<i class='fa fa-info-circle metadata-info-icon' data-layer='ExtrEM TX Lines' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<svg width='18' height='10' style='vertical-align:middle; margin-right:5px;'><line x1='0' y1='5' x2='18' y2='5' stroke='#c0392b' stroke-width='3'/></svg> ExtrEM TX Lines<i class='fa fa-info-circle metadata-info-icon' data-layer='ExtrEM TX Lines' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(extremTxLayer),
                 layer: extremTxLayer,
                 active: true,
             },
@@ -615,15 +747,15 @@ var groupedOverlays = [
     },
     {
         group: "Seismic",
-        collapsed: true,
+        collapsed: false,
         layers: [
             {
-                name: "<span class='legend-tri tri-seis'></span> UC<i class='fa fa-info-circle metadata-info-icon' data-layer='UC' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span class='legend-tri tri-seis'></span> UC<i class='fa fa-info-circle metadata-info-icon' data-layer='UC' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(seismicUCLayer),
                 layer: seismicUCLayer,
                 active: false,
             },
             {
-                name: "<span class='legend-tri tri-seis'></span> Broadband<i class='fa fa-info-circle metadata-info-icon' data-layer='Broadband' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>",
+                name: "<span class='legend-tri tri-seis'></span> Broadband<i class='fa fa-info-circle metadata-info-icon' data-layer='Broadband' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(seismicBbLayer),
                 layer: seismicBbLayer,
                 active: false,
             },
@@ -631,7 +763,7 @@ var groupedOverlays = [
     },
     {
         group: "Cadastre",
-        collapsed: true,
+        collapsed: false,
         layers: [
             { name: "Cadastre boundary", layer: kiinteistojaotusLayer },
             { name: "Cadastre codes", layer: kiinteistotunnuksetLayer }
@@ -639,32 +771,127 @@ var groupedOverlays = [
     },
     {
         group: "Infrastructure",
-        collapsed: true,
+        collapsed: false,
 
         layers: [
-            { name: "Major powerline", layer: majorLayer },
-            { name: "Minor powerline", layer: minorLayer }
+            { name: "Major powerline" + featureCountBadge(majorLayer), layer: majorLayer },
+            { name: "Minor powerline" + featureCountBadge(minorLayer), layer: minorLayer }
         ]
     },
     {
         group: "Geology",
-        collapsed: true,
+        collapsed: false,
         layers: [
             { name: "Geology", layer: geologyLayer },
-            { name: "Faults", layer: faultLayer }
+            { name: "Faults" + featureCountBadge(faultLayer), layer: faultLayer }
+        ]
+    },
+    {
+        group: "Background Data",
+        collapsed: false,
+        layers: [
+            {
+                name: "<span class='background-legend-symbol symbol-borehole' aria-hidden='true'>&times;</span> Borehole locations <span class='background-count'>1,806</span>",
+                layer: boreholeLocationLayer,
+                active: false
+            },
+            {
+                name: "<span class='background-legend-symbol symbol-deposit' aria-hidden='true'>&#9660;</span> Mineral deposits <span class='background-count'>1,084</span>",
+                layer: mineralDepositLocationLayer,
+                active: false
+            },
+            {
+                name: "<span class='legend-area area-background-skytem'></span> SkyTEM",
+                layer: skyTemCoverageLayer,
+                active: false
+            },
+            {
+                name: "<span class='legend-area area-background-vtem'></span> VTEM",
+                layer: vtemFootprintLayer,
+                active: false
+            },
+            {
+                name: "<span class='legend-area area-background-gtk-airborne'></span> GTK airborne EM/MAG/VLF",
+                layer: gtkAirborneFootprintLayer,
+                active: false
+            },
+            {
+                name: "<span class='background-legend-symbol symbol-ip' aria-hidden='true'>+</span> Ground IP electrodes <span class='background-count'>134</span>",
+                layer: ipElectrodeLocationLayer,
+                active: false
+            }
         ]
     }
 ];
 
 L.control.panelLayers(baseLayers, groupedOverlays, {
     // compact: true, // true = collapsed groups by default
-    // collapsibleGroups: true,
+    collapsibleGroups: true,
     selectorGroup: true,
     position: 'topright'
 }).addTo(map);
 
 
 // Functions section 
+function featureCountBadge(layer) {
+    const count = layer && typeof layer.getLayers === 'function'
+        ? layer.getLayers().length
+        : 0;
+    return ` <span class="background-count">${count.toLocaleString('en-US')}</span>`;
+}
+
+function backgroundSymbolIcon(symbolClass, symbol, label) {
+    return L.divIcon({
+        className: 'background-marker-host',
+        html: `<span class="background-map-symbol ${symbolClass}" role="img" aria-label="${escapeHtml(label)}">${symbol}</span>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        popupAnchor: [0, -8]
+    });
+}
+
+function loadBackgroundLayer(url, targetLayer, label) {
+    fetch(url)
+        .then(function (response) {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        })
+        .then(function (geojson) {
+            targetLayer.addData(geojson);
+        })
+        .catch(function (error) {
+            console.error(`Could not load ${label}:`, error);
+            notification.alert('Background data', `Could not load ${label}`);
+        });
+}
+
+function backgroundPopup(title, rows) {
+    const body = rows
+        .filter(function (row) {
+            return row[1] !== undefined && row[1] !== null && row[1] !== '';
+        })
+        .map(function (row) {
+            return `<tr><th>${escapeHtml(row[0])}</th><td>${escapeHtml(row[1])}</td></tr>`;
+        })
+        .join('');
+
+    return `<div class="background-popup"><strong>${escapeHtml(title)}</strong><table>${body}</table></div>`;
+}
+
+function formatValue(value, suffix) {
+    if (value === undefined || value === null || value === '') return '';
+    return `${value}${suffix || ''}`;
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function createMTLayer(data, color, layerName) {
     return L.geoJson(data, {
         pointToLayer: function (feature, latlng) {
@@ -709,7 +936,14 @@ function createMTLayer(data, color, layerName) {
                 </div>`;
             }
 
-            layer.bindPopup(popupContent, { maxWidth: 1200 });
+            // MT popups are deliberately persistent and independent so several
+            // stations can be compared at once. They close only via their X.
+            layer.bindPopup(popupContent, {
+                maxWidth: 1200,
+                autoClose: false,
+                closeOnClick: false,
+                closeButton: true
+            });
 
             // ✅ Add label only to MT_C
             // if (layerName === 'MT_C' && name) {

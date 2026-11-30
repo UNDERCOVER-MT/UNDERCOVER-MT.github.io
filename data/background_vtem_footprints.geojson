@@ -1,0 +1,48 @@
+{
+  "type": "FeatureCollection",
+  "name": "KSB VTEM survey footprints",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "survey": "KSB VTEM", "block": "B1N", "content": "Survey footprint only" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.835859, 66.243440],
+          [28.826164, 66.109396],
+          [29.154112, 66.105172],
+          [29.165544, 66.239188],
+          [28.835859, 66.243440]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "survey": "KSB VTEM", "block": "B1S", "content": "Survey footprint only" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.764470, 66.133398],
+          [28.760383, 66.074487],
+          [29.024211, 66.071252],
+          [29.028910, 66.130154],
+          [28.764470, 66.133398]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "survey": "KSB VTEM", "block": "B2", "content": "Survey footprint only" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [29.148034, 66.299680],
+          [29.144512, 66.258339],
+          [29.287405, 66.256299],
+          [29.291161, 66.297636],
+          [29.148034, 66.299680]
+        ]]
+      }
+    }
+  ]
+}

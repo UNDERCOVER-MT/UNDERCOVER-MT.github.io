@@ -1,0 +1,34 @@
+{
+  "type": "FeatureCollection",
+  "name": "GTK Kuusamo airborne survey footprints",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "survey": "GTK airborne EM, MAG and VLF", "block": "Kuusamo 1", "year": 2003, "content": "Survey footprint only" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.700962, 66.256751],
+          [29.432090, 66.261147],
+          [29.427167, 66.477694],
+          [28.689705, 66.473253],
+          [28.700962, 66.256751]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "survey": "GTK airborne EM, MAG and VLF", "block": "Kuusamo 2", "year": 2003, "content": "Survey footprint only" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [28.993781, 66.134646],
+          [29.338403, 66.136504],
+          [29.334849, 66.271971],
+          [28.988377, 66.270101],
+          [28.993781, 66.134646]
+        ]]
+      }
+    }
+  ]
+}
