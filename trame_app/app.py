@@ -2,15 +2,15 @@
 import math
 import os
 
+import numpy as np
+
 from trame.app import get_server
 from trame.ui.vuetify import SinglePageWithDrawerLayout
 from trame.widgets import vtk, vuetify, trame
 
 from vtkmodules.vtkCommonCore import (
-    vtkDoubleArray,
     vtkLookupTable,
     vtkPoints,
-    vtkStringArray,
 )
 from vtkmodules.vtkCommonDataModel import (
     vtkCellArray,
@@ -36,7 +36,7 @@ from vtkmodules.vtkRenderingCore import (
     vtkRenderWindow,
 )
 from vtkmodules.vtkCommonTransforms import vtkTransform
-from vtkmodules.vtkFiltersGeneral import vtkTransformFilter
+from vtkmodules.vtkFiltersGeneral import vtkTableBasedClipDataSet, vtkTransformFilter
 from vtkmodules.util.numpy_support import vtk_to_numpy
 from vtkmodules.vtkIOLegacy import vtkDataSetReader
 from vtkmodules.vtkIOXML import vtkXMLGenericDataObjectReader
@@ -47,7 +47,43 @@ from vtkmodules.vtkCommonColor import vtkNamedColors
 
 CURRENT_DIRECTORY = os.path.abspath(os.path.dirname(__file__))
 DATA_DIRECTORY = os.path.join(CURRENT_DIRECTORY, "data")
-MODEL_EXTENSIONS = (".vtk", ".vtu", ".vtr", ".vts")
+PREFERRED_MODEL_FILES = (
+    "final_joint_gravity_it38.vtr",
+    "final_magnetic_2km.vtr",
+    "final_joint_surface_wave_it38.vtr",
+    "final_joint_mt_it38.vtr",
+)
+
+MODEL_METADATA = {
+    "final_joint_mt_it38.vtr": {
+        "label": "MT",
+        "property": "log10(Resistivity)",
+        "units": "log10(Ω·m)",
+        "display_range": [1.0, 5.0],
+        "color_title": "log10 Resistivity (Ω·m)",
+    },
+    "final_joint_surface_wave_it38.vtr": {
+        "label": "Seismic",
+        "property": "Vs",
+        "units": "km/s",
+        "display_range": [3.4, 4.7],
+        "color_title": "Vs (km/s)",
+    },
+    "final_joint_gravity_it38.vtr": {
+        "label": "Gravity",
+        "property": "Density",
+        "units": "kg/m³",
+        "display_range": [-30.0, 30.0],
+        "color_title": "Δρ (kg/m³)",
+    },
+    "final_magnetic_2km.vtr": {
+        "label": "Magnetic",
+        "property": "Susceptibility",
+        "units": "SI",
+        "display_range": [-0.01, 0.01],
+        "color_title": "Susceptibility (SI)",
+    },
+}
 
 # -----------------------------------------------------------------------------
 # Constants
@@ -69,6 +105,11 @@ class LookupTable:
     Turbo = 3
     CoolToWarm = 4
     Greyscale = 5
+    Jet = 6
+    Spectral = 7
+    Velocity = 8
+    Density = 9
+    Susceptibility = 10
 
 
 # Turbo colormap (Google/Mikhail Potapov) — (t, R, G, B)
@@ -93,6 +134,56 @@ _COOL_WARM = [
     (1.0, 0.706, 0.016, 0.149),
 ]
 
+_JET = [
+    (0.000, 0.0, 0.0, 0.5),
+    (0.125, 0.0, 0.0, 1.0),
+    (0.375, 0.0, 1.0, 1.0),
+    (0.625, 1.0, 1.0, 0.0),
+    (0.875, 1.0, 0.0, 0.0),
+    (1.000, 0.5, 0.0, 0.0),
+]
+
+_SPECTRAL = [
+    (0.0, 0.620, 0.004, 0.259),
+    (0.2, 0.957, 0.427, 0.263),
+    (0.4, 0.996, 0.878, 0.545),
+    (0.5, 1.000, 1.000, 0.749),
+    (0.6, 0.902, 0.961, 0.596),
+    (0.8, 0.400, 0.761, 0.647),
+    (1.0, 0.369, 0.310, 0.635),
+]
+
+# Method-specific palettes matched to the supplied reference color bars.
+_VELOCITY = [
+    (0.0, 0.35, 0.08, 0.02),
+    (0.2, 0.62, 0.34, 0.06),
+    (0.4, 0.78, 0.70, 0.38),
+    (0.5, 0.91, 0.90, 0.72),
+    (0.65, 0.66, 0.85, 0.82),
+    (0.8, 0.21, 0.65, 0.78),
+    (1.0, 0.02, 0.22, 0.52),
+]
+
+_DENSITY = [
+    (0.0, 0.45, 0.05, 0.01),
+    (0.2, 0.70, 0.20, 0.08),
+    (0.4, 0.85, 0.55, 0.42),
+    (0.5, 0.94, 0.92, 0.89),
+    (0.6, 0.65, 0.82, 0.86),
+    (0.8, 0.17, 0.48, 0.64),
+    (1.0, 0.02, 0.12, 0.35),
+]
+
+_SUSCEPTIBILITY = [
+    (0.0, 0.12, 0.13, 0.01),
+    (0.2, 0.36, 0.38, 0.12),
+    (0.4, 0.66, 0.65, 0.34),
+    (0.5, 0.90, 0.88, 0.75),
+    (0.6, 0.62, 0.78, 0.78),
+    (0.8, 0.27, 0.54, 0.67),
+    (1.0, 0.12, 0.06, 0.30),
+]
+
 
 # -----------------------------------------------------------------------------
 # VTK pipeline
@@ -102,14 +193,19 @@ renderWindow = vtkRenderWindow()
 renderWindow.AddRenderer(renderer)
 
 # -----------------------------------------------------------------------------
-# Models - every VTK file in the data folder
+# Models - only the four final project models
 # -----------------------------------------------------------------------------
-model_files = sorted(
-    f for f in os.listdir(DATA_DIRECTORY) if f.lower().endswith(MODEL_EXTENSIONS)
-) if os.path.isdir(DATA_DIRECTORY) else []
-if not model_files:
+model_files = [
+    filename
+    for filename in PREFERRED_MODEL_FILES
+    if os.path.isfile(os.path.join(DATA_DIRECTORY, filename))
+]
+missing_model_files = [
+    filename for filename in PREFERRED_MODEL_FILES if filename not in model_files
+]
+if missing_model_files:
     raise FileNotFoundError(
-        f"No model files ({', '.join(MODEL_EXTENSIONS)}) found in: {DATA_DIRECTORY}"
+        "Missing final model file(s): " + ", ".join(missing_model_files)
     )
 
 
@@ -144,7 +240,13 @@ def read_model(filename):
     if data is None or data.GetNumberOfPoints() == 0:
         print(f"VTK reader failed for {filename}, retrying with meshio")
         data = _read_with_meshio(path)
-    return _make_z_down(data, filename)
+    data = _make_z_down(data, filename)
+    data = _clip_to_max_depth(data, filename)
+    if filename == "final_joint_mt_it38.vtr":
+        _convert_conductivity_to_log10_resistivity(data)
+    elif filename == "final_joint_surface_wave_it38.vtr":
+        _convert_velocity_to_km_s(data)
+    return data
 
 
 def _make_z_down(data, filename):
@@ -169,6 +271,54 @@ def _make_z_down(data, filename):
     transform_filter.SetInputData(data)
     transform_filter.Update()
     return transform_filter.GetOutput()
+
+
+def _clip_to_max_depth(data, filename, max_depth=100000.0):
+    """Clip a model at exactly 100 km depth while preserving its arrays."""
+    if data.GetBounds()[5] <= max_depth:
+        return data
+
+    plane = vtkPlane()
+    plane.SetOrigin(0.0, 0.0, max_depth)
+    plane.SetNormal(0.0, 0.0, 1.0)
+    clip = vtkTableBasedClipDataSet()
+    clip.SetInputData(data)
+    clip.SetClipFunction(plane)
+    clip.SetInsideOut(True)
+    clip.Update()
+
+    output = clip.GetOutput()
+    clipped = output.NewInstance()
+    clipped.ShallowCopy(output)
+    print(f"Clipped {filename} to 0–{max_depth / 1000:g} km depth")
+    return clipped
+
+
+def _convert_conductivity_to_log10_resistivity(data):
+    """Convert conductivity to log10 resistivity in ohm metres for MT display."""
+    for field_data in (data.GetPointData(), data.GetCellData()):
+        array = field_data.GetArray("Conductivity")
+        if array is None:
+            continue
+        values = vtk_to_numpy(array)
+        np.log10(np.maximum(values, np.finfo(values.dtype).tiny), out=values)
+        values *= -1.0
+        array.SetName("log10(Resistivity)")
+        array.Modified()
+        data.Modified()
+        return
+    raise ValueError("MT model does not contain a Conductivity array")
+
+
+def _convert_velocity_to_km_s(data):
+    """Convert seismic velocities from m/s to km/s for display and controls."""
+    for field_data in (data.GetPointData(), data.GetCellData()):
+        for array_name in ("Vs", "Vp"):
+            array = field_data.GetArray(array_name)
+            if array is not None:
+                vtk_to_numpy(array)[:] /= 1000.0
+                array.Modified()
+    data.Modified()
 
 
 def extract_arrays(data):
@@ -222,21 +372,12 @@ def _interp_rgb(control_points, t):
     return control_points[-1][1:]
 
 
-def _make_lut(preset, vmin, vmax, log_scale=False):
-    _v_min = vmin
-    if log_scale:
-        _v_min = max(_v_min, 1e-300)
-    _v_max = vmax
-
+def _make_lut(preset, vmin, vmax):
     _N = 256
     lut = vtkLookupTable()
     lut.SetNumberOfTableValues(_N)
-    lut.SetTableRange(_v_min, _v_max)
-
-    if log_scale and _v_min > 0:
-        lut.SetScaleToLog10()
-    else:
-        lut.SetScaleToLinear()
+    lut.SetTableRange(vmin, vmax)
+    lut.SetScaleToLinear()
 
     if preset == LookupTable.Rainbow:
         lut.SetHueRange(0.667, 0.0)
@@ -274,39 +415,38 @@ def _make_lut(preset, vmin, vmax, log_scale=False):
         lut.SetValueRange(0.0, 1.0)
         lut.Build()
 
+    elif preset in (LookupTable.Jet, LookupTable.Spectral):
+        control_points = _JET if preset == LookupTable.Jet else _SPECTRAL
+        lut.Build()
+        for i in range(_N):
+            r, g, b = _interp_rgb(control_points, i / (_N - 1))
+            lut.SetTableValue(i, r, g, b, 1.0)
+
+    elif preset in (
+        LookupTable.Velocity,
+        LookupTable.Density,
+        LookupTable.Susceptibility,
+    ):
+        control_points = {
+            LookupTable.Velocity: _VELOCITY,
+            LookupTable.Density: _DENSITY,
+            LookupTable.Susceptibility: _SUSCEPTIBILITY,
+        }[preset]
+        lut.Build()
+        for i in range(_N):
+            r, g, b = _interp_rgb(control_points, i / (_N - 1))
+            lut.SetTableValue(i, r, g, b, 1.0)
+
+    lut.Modified()
     return lut
 
 
-def _update_scalar_bar_labels(scalar_bar, log_scale, vmin, vmax):
-    if log_scale and vmin > 0 and vmax > vmin:
-        scalar_bar.SetNumberOfLabels(0)
-        vals = vtkDoubleArray()
-        lbls = vtkStringArray()
-        lo = math.floor(math.log10(vmin))
-        hi = math.ceil(math.log10(vmax))
-        for exp in range(int(lo), int(hi) + 1):
-            for mult in (1, 2, 5):
-                v = mult * (10.0 ** exp)
-                if vmin <= v <= vmax:
-                    fmt = f"{v:.2e}" if (v >= 10000 or v < 0.01) else f"{v:g}"
-                    vals.InsertNextValue(v)
-                    lbls.InsertNextValue(fmt)
-        if vals.GetNumberOfTuples() == 0:
-            vals.InsertNextValue(vmin)
-            lbls.InsertNextValue(f"{vmin:.3g}")
-            vals.InsertNextValue(vmax)
-            lbls.InsertNextValue(f"{vmax:.3g}")
-        try:
-            scalar_bar.SetAnnotations(vals, lbls)
-            scalar_bar.DrawAnnotationsOn()
-        except AttributeError:
-            scalar_bar.SetNumberOfLabels(8)
-    else:
-        try:
-            scalar_bar.DrawAnnotationsOff()
-        except AttributeError:
-            pass
-        scalar_bar.SetNumberOfLabels(8)
+def _update_scalar_bar_labels(scalar_bar):
+    try:
+        scalar_bar.DrawAnnotationsOff()
+    except AttributeError:
+        pass
+    scalar_bar.SetNumberOfLabels(8)
 
 
 # -----------------------------------------------------------------------------
@@ -319,14 +459,17 @@ cube_axes.SetCamera(renderer.GetActiveCamera())
 cube_axes.SetXLabelFormat("%6.1f")
 cube_axes.SetYLabelFormat("%6.1f")
 cube_axes.SetZLabelFormat("%6.1f")
+cube_axes.SetXTitle("Easting (m)")
+cube_axes.SetYTitle("Northing (m)")
+cube_axes.SetZTitle("Depth (m)")
 cube_axes.SetFlyModeToOuterEdges()
 
 # Orientation axes — SetPosition/SetScale are serialized by trame; SetUserTransform is not
 # Scale is set by update_scene()
 axes = vtkAxesActor()
-axes.SetXAxisLabelText("X")
-axes.SetYAxisLabelText("Y")
-axes.SetZAxisLabelText("Z")
+axes.SetXAxisLabelText("E")
+axes.SetYAxisLabelText("N")
+axes.SetZAxisLabelText("D")
 renderer.AddActor(axes)
 
 # Sites (surface points from sites.csv rendered as coloured points)
@@ -418,20 +561,23 @@ PART_NAMES = {
     "slice_x": "Slice X",
     "slice_y": "Slice Y",
 }
-# Initial visibility of each part (the model itself must be visible too)
-PART_VISIBLE = {"mesh": 0, "contour": 1, "slice_z": 1, "slice_x": 1, "slice_y": 1}
+# Start with only the outer model surface visible.
+PART_VISIBLE = {"mesh": 1, "contour": 0, "slice_z": 0, "slice_x": 0, "slice_y": 0}
 PART_REPRESENTATION = {
     "mesh": Representation.Surface,
     "contour": Representation.Surface,
-    "slice_z": Representation.SurfaceWithEdges,
-    "slice_x": Representation.SurfaceWithEdges,
-    "slice_y": Representation.SurfaceWithEdges,
+    "slice_z": Representation.Surface,
+    "slice_x": Representation.Surface,
+    "slice_y": Representation.Surface,
 }
 PART_OPACITY = {"mesh": 1.0, "contour": 1.0, "slice_z": 0.9, "slice_x": 0.9, "slice_y": 0.9}
 # Default color map by array name, so grav/mag stand apart from the MT models
 ARRAY_PRESETS = {
-    "density": LookupTable.CoolToWarm,
-    "susceptibility": LookupTable.Turbo,
+    "density": LookupTable.Density,
+    "susceptibility": LookupTable.Susceptibility,
+    "vs": LookupTable.Velocity,
+    "vp": LookupTable.Velocity,
+    "log10(resistivity)": LookupTable.Spectral,
 }
 
 
@@ -439,7 +585,8 @@ class ModelPipeline:
     def __init__(self, idx, filename):
         self.key = f"m{idx}"
         self.filename = filename
-        self.label = os.path.splitext(filename)[0]
+        self.metadata = MODEL_METADATA.get(filename, {})
+        self.label = self.metadata.get("label", os.path.splitext(filename)[0])
         self.data = None
         self.arrays = []
         self.visible = idx == 0
@@ -460,14 +607,17 @@ class ModelPipeline:
         state[self.name("array_list")] = []
         state[self.name("color_array_idx")] = 0
         state[self.name("color_preset")] = LookupTable.Rainbow
-        state[self.name("log_scale")] = True
         state[self.name("colormap_min")] = self.lut_min
         state[self.name("colormap_max")] = self.lut_max
+        state[self.name("data_min")] = self.lut_min
+        state[self.name("data_max")] = self.lut_max
         state[self.name("contour_by_array_idx")] = 0
         state[self.name("contour_value")] = 0.5
         state[self.name("contour_min")] = 0.0
         state[self.name("contour_max")] = 1.0
         state[self.name("contour_step")] = 0.01
+        state[self.name("mesh_summary")] = "Load the model to inspect its mesh"
+        state[self.name("extent_summary")] = ""
         for part in PARTS:
             state[self.name(f"{part}_representation")] = PART_REPRESENTATION[part]
             state[self.name(f"{part}_opacity")] = PART_OPACITY[part]
@@ -503,6 +653,22 @@ class ModelPipeline:
 
         # Slices, centered, with slider ranges matching the model bounds
         xmin, xmax, ymin, ymax, zmin, zmax = self.data.GetBounds()
+        if hasattr(self.data, "GetDimensions"):
+            nx, ny, nz = self.data.GetDimensions()
+            state[self.name("mesh_summary")] = (
+                f"Mesh: {nx - 1} × {ny - 1} × {nz - 1} cells "
+                f"({self.data.GetNumberOfCells():,} total)"
+            )
+        else:
+            state[self.name("mesh_summary")] = (
+                f"Mesh: {self.data.GetNumberOfCells():,} cells, "
+                f"{self.data.GetNumberOfPoints():,} points"
+            )
+        state[self.name("extent_summary")] = (
+            f"E {xmin / 1000:g}–{xmax / 1000:g} km | "
+            f"N {ymin / 1000:g}–{ymax / 1000:g} km | "
+            f"Depth {zmin / 1000:g}–{zmax / 1000:g} km"
+        )
         self.planes = {}
         for part, (lo, hi) in (
             ("slice_z", (zmin, zmax)),
@@ -529,20 +695,28 @@ class ModelPipeline:
         self.scalar_bar = vtkScalarBarActor()
         self.scalar_bar.UnconstrainedFontSizeOff()
         self.scalar_bar.SetNumberOfLabels(8)
-        self.scalar_bar.SetVerticalTitleSeparation(10)
-        self.scalar_bar.SetBarRatio(self.scalar_bar.GetBarRatio() * 0.5)
+        self.scalar_bar.SetOrientationToHorizontal()
+        self.scalar_bar.SetBarRatio(0.18)
         renderer.AddActor(self.scalar_bar)
 
         # Arrays: color and contour by the first array of the model
-        default_array = self.arrays[0]
+        preferred_array = self.metadata.get("property", "").lower()
+        default_array_idx = next(
+            (
+                index
+                for index, array in enumerate(self.arrays)
+                if array.get("text", "").lower() == preferred_array
+            ),
+            0,
+        )
+        default_array = self.arrays[default_array_idx]
         print(
             f"Loaded {self.filename}: coloring by {default_array.get('text')} "
             f"with range {default_array.get('range')}"
         )
         state[self.name("array_list")] = self.arrays
-        state[self.name("color_array_idx")] = 0
-        state[self.name("contour_by_array_idx")] = 0
-        state[self.name("log_scale")] = default_array.get("range")[0] > 0
+        state[self.name("color_array_idx")] = default_array_idx
+        state[self.name("contour_by_array_idx")] = default_array_idx
         state[self.name("color_preset")] = ARRAY_PRESETS.get(
             default_array.get("text").lower(), LookupTable.Rainbow
         )
@@ -569,35 +743,59 @@ class ModelPipeline:
 
     # Color ------------------------------------------------------------------
     def rebuild_lut(self):
-        _log = state[self.name("log_scale")]
         lut = _make_lut(
-            state[self.name("color_preset")], self.lut_min, self.lut_max, _log
+            state[self.name("color_preset")], self.lut_min, self.lut_max
         )
         for mapper in self.mappers.values():
             mapper.SetLookupTable(lut)
             mapper.SetUseLookupTableScalarRange(True)
         self.scalar_bar.SetLookupTable(lut)
-        _update_scalar_bar_labels(self.scalar_bar, _log, self.lut_min, self.lut_max)
+        _update_scalar_bar_labels(self.scalar_bar)
 
     def color_by(self, array):
-        _log = state[self.name("log_scale")]
-        self.lut_min, self.lut_max = array.get("range")
-        if _log and self.lut_min <= 0:
-            self.lut_min = 1e-6
+        self.lut_min, self.lut_max = self.default_color_range(array)
         for mapper in self.mappers.values():
             _set_scalar_mode(mapper, array)
-        self.scalar_bar.SetTitle(f"{array.get('text')} ({self.label[:20]})")
+        is_primary = (
+            array.get("text", "").lower()
+            == self.metadata.get("property", "").lower()
+        )
+        title = (
+            self.metadata.get("color_title")
+            if is_primary
+            else array.get("text")
+        )
+        self.scalar_bar.SetTitle(title)
         state[self.name("colormap_min")] = self.lut_min
         state[self.name("colormap_max")] = self.lut_max
+        state[self.name("data_min")] = self.lut_min
+        state[self.name("data_max")] = self.lut_max
         self.rebuild_lut()
 
+    def default_color_range(self, array):
+        is_primary = (
+            array.get("text", "").lower()
+            == self.metadata.get("property", "").lower()
+        )
+        if is_primary and self.metadata.get("display_range"):
+            return list(self.metadata["display_range"])
+        return list(array.get("range"))
+
     def set_color_range(self, vmin, vmax):
-        if state[self.name("log_scale")] and vmin <= 0:
-            vmin = 1e-6
+        if not (math.isfinite(vmin) and math.isfinite(vmax)):
+            return
         if vmax <= vmin:
             return
         self.lut_min, self.lut_max = vmin, vmax
         self.rebuild_lut()
+
+    def reset_color_range(self):
+        array = self.arrays[state[self.name("color_array_idx")]]
+        self.lut_min, self.lut_max = self.default_color_range(array)
+        state[self.name("colormap_min")] = self.lut_min
+        state[self.name("colormap_max")] = self.lut_max
+        self.rebuild_lut()
+        ctrl.view_update()
 
     # Contour / slices -------------------------------------------------------
     def contour_by(self, array):
@@ -632,7 +830,6 @@ class ModelPipeline:
 
         on("color_array_idx", lambda idx: self.color_by(self.arrays[idx]))
         on("color_preset", lambda _: self.rebuild_lut())
-        on("log_scale", lambda _: self.rebuild_lut())
         on("contour_by_array_idx", lambda idx: self.contour_by(self.arrays[idx]))
         on("contour_value", lambda value: self.contour.SetValue(0, float(value)))
 
@@ -695,17 +892,17 @@ def update_scene():
         sites_pts.SetPoint(_idx, _x, _y, bounds[4])
     sites_pts.Modified()
 
-    # Scalar bars: a single one spans the height, otherwise two per column
-    # (top and bottom), with extra columns stepping in from the right edge
-    for k, m in enumerate(visible):
-        column, row = divmod(k, 2)
-        x = 0.89 - 0.12 * column
-        if len(visible) == 1:
-            m.scalar_bar.SetPosition(x, 0.1)
-            m.scalar_bar.SetPosition2(0.1, 0.8)
-        else:
-            m.scalar_bar.SetPosition(x, 0.53 if row == 0 else 0.05)
-            m.scalar_bar.SetPosition2(0.1, 0.42)
+    # Stable, non-overlapping horizontal legend slots: one corner per method.
+    legend_slots = (
+        (0.03, 0.85),  # Gravity: top left
+        (0.59, 0.85),  # Magnetic: top right
+        (0.03, 0.03),  # Seismic: bottom left
+        (0.59, 0.03),  # MT: bottom right
+    )
+    for m in visible:
+        x, y = legend_slots[models.index(m)]
+        m.scalar_bar.SetPosition(x, y)
+        m.scalar_bar.SetPosition2(0.38, 0.11)
 
 
 def reset_camera_to(model):
@@ -945,6 +1142,17 @@ def sites_card():
 def model_card(m):
     with ui_card(title=m.label, ui_name=m.key):
         vuetify.VCardText(m.filename, classes="pa-0 text-caption")
+        if m.metadata:
+            vuetify.VCardText(
+                f"Property: {m.metadata['property']} ({m.metadata['units']})",
+                classes="pa-0 text-caption",
+            )
+        vuetify.VCardText(
+            f"{{{{ {m.name('mesh_summary')} }}}}", classes="pa-0 text-caption"
+        )
+        vuetify.VCardText(
+            f"{{{{ {m.name('extent_summary')} }}}}", classes="pa-0 text-caption"
+        )
 
 
 def mesh_card(m):
@@ -973,6 +1181,11 @@ def mesh_card(m):
                             {"text": "Inv Rainbow",      "value": LookupTable.InvertedRainbow},
                             {"text": "Sat Rainbow",      "value": LookupTable.SaturatedRainbow},
                             {"text": "Turbo",            "value": LookupTable.Turbo},
+                            {"text": "Jet",              "value": LookupTable.Jet},
+                            {"text": "Spectral",         "value": LookupTable.Spectral},
+                            {"text": "Velocity",         "value": LookupTable.Velocity},
+                            {"text": "Density",          "value": LookupTable.Density},
+                            {"text": "Susceptibility",   "value": LookupTable.Susceptibility},
                             {"text": "Cool to Warm",     "value": LookupTable.CoolToWarm},
                             {"text": "Greyscale",        "value": LookupTable.Greyscale},
                         ],
@@ -982,14 +1195,6 @@ def mesh_card(m):
                     outlined=True,
                     classes="pt-1",
                 )
-
-        vuetify.VCheckbox(
-            v_model=(m.name("log_scale"),),
-            label="Log scale",
-            dense=True,
-            hide_details=True,
-            classes="mt-1",
-        )
 
         with vuetify.VRow(classes="pt-1", dense=True):
             with vuetify.VCol(cols="6"):
@@ -1012,6 +1217,15 @@ def mesh_card(m):
                     outlined=True,
                     classes="pt-1",
                 )
+
+        vuetify.VBtn(
+            "Reset color range",
+            small=True,
+            block=True,
+            outlined=True,
+            classes="mt-2",
+            click=m.reset_color_range,
+        )
 
         opacity_slider(m.name("mesh_opacity"))
 
@@ -1109,7 +1323,7 @@ with SinglePageWithDrawerLayout(server) as layout:
 
     with layout.content:
         with vuetify.VContainer(fluid=True, classes="pa-0 fill-height"):
-            view = vtk.VtkLocalView(renderWindow)
+            view = vtk.VtkLocalView(renderWindow, ref="view")
             ctrl.view_update = view.update
             ctrl.view_reset_camera = view.reset_camera
 
