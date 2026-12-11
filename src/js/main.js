@@ -543,6 +543,14 @@ var seismicBbLayer = createSeismicLayer(seismic_BroadBand, {
     size: 14
 });
 
+var seismicL100Layer = createSeismicPathLayer(seismic_CDP_L100, {
+    color: '#000'
+});
+
+var seismicL200Layer = createSeismicPathLayer(seismic_CDP_L200, {
+    color: '#000'
+});
+
 // Background reference data. These layers intentionally contain locations and a
 // small set of identifying fields only; the full source datasets remain outside
 // the WebGIS project.
@@ -672,7 +680,7 @@ const ipElectrodeLocationLayer = L.geoJSON(null, {
 });
 
 loadBackgroundLayer('data/background_boreholes.geojson', boreholeLocationLayer, 'borehole locations');
-loadBackgroundLayer('data/background_mineral_deposits.geojson', mineralDepositLocationLayer, 'mineral deposits');
+loadBackgroundLayer('data/geology_mineral_deposits.geojson', mineralDepositLocationLayer, 'mineral deposits');
 loadBackgroundLayer('data/background_skytem_coverage.geojson', skyTemCoverageLayer, 'SkyTEM survey');
 loadBackgroundLayer('data/background_vtem_footprints.geojson', vtemFootprintLayer, 'VTEM survey footprints');
 loadBackgroundLayer('data/background_gtk_airborne_footprints.geojson', gtkAirborneFootprintLayer, 'GTK airborne survey footprints');
@@ -759,6 +767,16 @@ var groupedOverlays = [
                 layer: seismicBbLayer,
                 active: false,
             },
+            {
+                name: "<svg width='18' height='10' style='vertical-align:middle; margin-right:5px;'><line x1='0' y1='5' x2='18' y2='5' stroke='#000' stroke-width='3'/></svg> L100 (Reflection)<i class='fa fa-info-circle metadata-info-icon' data-layer='L100' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(seismicL100Layer),
+                layer: seismicL100Layer,
+                active: false,
+            },
+            {
+                name: "<svg width='18' height='10' style='vertical-align:middle; margin-right:5px;'><line x1='0' y1='5' x2='18' y2='5' stroke='#000' stroke-width='3'/></svg> L200 (Reflection)<i class='fa fa-info-circle metadata-info-icon' data-layer='L200' style='cursor: pointer; margin-left: 5px; color: #666; font-size: 14px;' title='Click for metadata'></i>" + featureCountBadge(seismicL200Layer),
+                layer: seismicL200Layer,
+                active: false,
+            },
         ]
     },
     {
@@ -771,7 +789,7 @@ var groupedOverlays = [
                 active: false
             },
             {
-                name: "<span class='background-legend-symbol symbol-deposit' aria-hidden='true'>&#9660;</span> Mineral deposits <span class='background-count'>1,084</span>",
+                name: "<span class='background-legend-symbol symbol-deposit' aria-hidden='true'>&#9660;</span> Mineral deposits <span class='background-count'>101</span>",
                 layer: mineralDepositLocationLayer,
                 active: false
             },
@@ -1005,6 +1023,22 @@ function createSeismicLayer(data, options = {}) {
             }
 
             layer.bindPopup(popupContent);
+        }
+    });
+}
+
+function createSeismicPathLayer(data, options = {}) {
+    const { color = '#000' } = options;
+
+    return L.geoJSON(data, {
+        style: {
+            color: color,
+            weight: 3,
+            opacity: 0.9
+        },
+        onEachFeature: function (feature, layer) {
+            const properties = feature.properties || {};
+            layer.bindPopup(`<b>Seismic line:</b> ${properties.name || '-'}`);
         }
     });
 }

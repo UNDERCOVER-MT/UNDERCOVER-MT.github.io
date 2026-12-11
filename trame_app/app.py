@@ -41,6 +41,9 @@ from vtkmodules.util.numpy_support import vtk_to_numpy
 from vtkmodules.vtkIOLegacy import vtkDataSetReader
 from vtkmodules.vtkIOXML import vtkXMLGenericDataObjectReader
 from trame_vtk.modules.vtk.serializers import configure_serializer
+from trame_vtk.modules.vtk.serializers import actors as serializer_actors
+import trame_vtk.modules.vtk.serializers.initialize as serializer_initialize
+from trame_vtk.modules.vtk.serializers.registry import register_instance_serializer
 
 
 from vtkmodules.vtkCommonColor import vtkNamedColors
@@ -165,13 +168,15 @@ _VELOCITY = [
 ]
 
 _DENSITY = [
-    (0.0, 0.45, 0.05, 0.01),
-    (0.2, 0.70, 0.20, 0.08),
-    (0.4, 0.85, 0.55, 0.42),
+    # Conventional density contrast direction: negative values are cool and
+    # positive values are warm (positive density is not shown reversed).
+    (0.0, 0.02, 0.12, 0.35),
+    (0.2, 0.17, 0.48, 0.64),
+    (0.4, 0.65, 0.82, 0.86),
     (0.5, 0.94, 0.92, 0.89),
-    (0.6, 0.65, 0.82, 0.86),
-    (0.8, 0.17, 0.48, 0.64),
-    (1.0, 0.02, 0.12, 0.35),
+    (0.6, 0.85, 0.55, 0.42),
+    (0.8, 0.70, 0.20, 0.08),
+    (1.0, 0.45, 0.05, 0.01),
 ]
 
 _SUSCEPTIBILITY = [
@@ -446,7 +451,7 @@ def _update_scalar_bar_labels(scalar_bar):
         scalar_bar.DrawAnnotationsOff()
     except AttributeError:
         pass
-    scalar_bar.SetNumberOfLabels(8)
+    scalar_bar.SetNumberOfLabels(5)
 
 
 # -----------------------------------------------------------------------------
@@ -511,6 +516,47 @@ renderer.SetBackground(0.2, 0.4, 0.6)
 # -----------------------------------------------------------------------------
 # GUI and Trame setup
 # -----------------------------------------------------------------------------
+def scalar_bar_actor_serializer(parent, actor, actor_id, context, depth):
+    """Preserve per-bar layout that Trame's default serializer hard-codes away."""
+    result = serializer_actors.scalar_bar_actor_serializer(
+        parent, actor, actor_id, context, depth
+    )
+    if result is None:
+        return None
+
+    box_position = getattr(actor, "_trame_box_position", None)
+    box_size = getattr(actor, "_trame_box_size", None)
+    if box_position is not None and box_size is not None:
+        result["properties"].update(
+            {
+                "automated": False,
+                "orientation": "horizontal",
+                "boxPosition": list(box_position),
+                "boxSize": list(box_size),
+                "axisTitlePixelOffset": 8.0,
+                "tickLabelPixelOffset": 3.0,
+                "axisTextStyle": {
+                    "fontColor": "white",
+                    "fontStyle": "normal",
+                    "fontSize": 11,
+                    "fontFamily": "sans-serif",
+                },
+                "tickTextStyle": {
+                    "fontColor": "white",
+                    "fontStyle": "normal",
+                    "fontSize": 9,
+                    "fontFamily": "sans-serif",
+                },
+            }
+        )
+    return result
+
+
+# The installed Trame serializer fixes all scalar bars to one right-edge slot.
+# Replace both the initializer reference and any already-initialized registry
+# entry so this works consistently during development and deployment.
+serializer_initialize.scalar_bar_actor_serializer = scalar_bar_actor_serializer
+register_instance_serializer("vtkScalarBarActor", scalar_bar_actor_serializer)
 configure_serializer(encode_lut=True, skip_light=True)
 server = get_server(client_type="vue2")
 state, ctrl = server.state, server.controller
@@ -561,8 +607,14 @@ PART_NAMES = {
     "slice_x": "Slice X",
     "slice_y": "Slice Y",
 }
-# Start with only the outer model surface visible.
-PART_VISIBLE = {"mesh": 1, "contour": 0, "slice_z": 0, "slice_x": 0, "slice_y": 0}
+# Start with exactly one comparison slice per method and no enclosing mesh:
+# Gravity/MT use X sections, while Magnetic/Seismic use depth (Z) slices.
+DEFAULT_PART_VISIBILITY = (
+    {"mesh": 0, "contour": 0, "slice_z": 0, "slice_x": 1, "slice_y": 0},
+    {"mesh": 0, "contour": 0, "slice_z": 1, "slice_x": 0, "slice_y": 0},
+    {"mesh": 0, "contour": 0, "slice_z": 1, "slice_x": 0, "slice_y": 0},
+    {"mesh": 0, "contour": 0, "slice_z": 0, "slice_x": 1, "slice_y": 0},
+)
 PART_REPRESENTATION = {
     "mesh": Representation.Surface,
     "contour": Representation.Surface,
@@ -570,7 +622,26 @@ PART_REPRESENTATION = {
     "slice_x": Representation.Surface,
     "slice_y": Representation.Surface,
 }
-PART_OPACITY = {"mesh": 1.0, "contour": 1.0, "slice_z": 0.9, "slice_x": 0.9, "slice_y": 0.9}
+PART_OPACITY = {"mesh": 1.0, "contour": 1.0, "slice_z": 1.0, "slice_x": 1.0, "slice_y": 1.0}
+
+# Stagger the displayed slices so models with the same orientation remain
+# visible: Gravity/MT occupy different X positions and Magnetic/Seismic use
+# different depths. Hidden slices remain centered for predictable activation.
+DEFAULT_SLICE_FRACTIONS = (
+    {"slice_z": 0.50, "slice_x": 0.20, "slice_y": 0.50},  # Gravity
+    {"slice_z": 0.25, "slice_x": 0.50, "slice_y": 0.50},  # Magnetic
+    {"slice_z": 0.65, "slice_x": 0.50, "slice_y": 0.50},  # Seismic
+    {"slice_z": 0.50, "slice_x": 0.80, "slice_y": 0.50},  # MT
+)
+
+# vtk.js display coordinates run from -1 to +1. Explicit boxes are necessary
+# because Trame's stock scalar-bar serializer assigns every bar the same slot.
+VTKJS_SCALAR_BAR_LAYOUTS = (
+    ((-0.96, 0.82), (0.65, 0.085)),  # Gravity: top left
+    ((0.31, 0.82), (0.65, 0.085)),   # Magnetic: top right
+    ((-0.96, -0.95), (0.65, 0.085)), # Seismic: bottom left
+    ((0.31, -0.95), (0.65, 0.085)),  # MT: bottom right
+)
 # Default color map by array name, so grav/mag stand apart from the MT models
 ARRAY_PRESETS = {
     "density": LookupTable.Density,
@@ -583,14 +654,15 @@ ARRAY_PRESETS = {
 
 class ModelPipeline:
     def __init__(self, idx, filename):
+        self.idx = idx
         self.key = f"m{idx}"
         self.filename = filename
         self.metadata = MODEL_METADATA.get(filename, {})
         self.label = self.metadata.get("label", os.path.splitext(filename)[0])
         self.data = None
         self.arrays = []
-        self.visible = idx == 0
-        self.part_visible = dict(PART_VISIBLE)
+        self.visible = True
+        self.part_visible = dict(DEFAULT_PART_VISIBILITY[idx])
         self.lut_min = 1.0
         self.lut_max = 10000.0
 
@@ -685,18 +757,24 @@ class ModelPipeline:
             self._add_part(part, mapper)
             self.planes[part] = plane
 
-            mid = 0.5 * (lo + hi)
-            self.set_slice(part, mid)
+            fraction = DEFAULT_SLICE_FRACTIONS[self.idx][part]
+            initial_position = lo + fraction * (hi - lo)
+            self.set_slice(part, initial_position)
             state[self.name(f"{part}_min")] = lo
             state[self.name(f"{part}_max")] = hi
             state[self.name(f"{part}_step")] = (hi - lo) / 200.0 if hi > lo else 1.0
-            state[self.name(part)] = mid
+            state[self.name(part)] = initial_position
 
         self.scalar_bar = vtkScalarBarActor()
         self.scalar_bar.UnconstrainedFontSizeOff()
-        self.scalar_bar.SetNumberOfLabels(8)
+        self.scalar_bar.SetNumberOfLabels(5)
         self.scalar_bar.SetOrientationToHorizontal()
-        self.scalar_bar.SetBarRatio(0.18)
+        self.scalar_bar.SetBarRatio(0.10)
+        self.scalar_bar.GetTitleTextProperty().SetFontSize(11)
+        self.scalar_bar.GetLabelTextProperty().SetFontSize(9)
+        box_position, box_size = VTKJS_SCALAR_BAR_LAYOUTS[self.idx]
+        self.scalar_bar._trame_box_position = box_position
+        self.scalar_bar._trame_box_size = box_size
         renderer.AddActor(self.scalar_bar)
 
         # Arrays: color and contour by the first array of the model
@@ -892,17 +970,19 @@ def update_scene():
         sites_pts.SetPoint(_idx, _x, _y, bounds[4])
     sites_pts.Modified()
 
-    # Stable, non-overlapping horizontal legend slots: one corner per method.
+    # Compact, well-separated horizontal legend slots: one corner per method.
+    # The central gap leaves room for titles and endpoint labels even when the
+    # Trame view is embedded in a relatively narrow iframe.
     legend_slots = (
-        (0.03, 0.85),  # Gravity: top left
-        (0.59, 0.85),  # Magnetic: top right
-        (0.03, 0.03),  # Seismic: bottom left
-        (0.59, 0.03),  # MT: bottom right
+        (0.02, 0.90),  # Gravity: top left
+        (0.68, 0.90),  # Magnetic: top right
+        (0.02, 0.02),  # Seismic: bottom left
+        (0.68, 0.02),  # MT: bottom right
     )
     for m in visible:
         x, y = legend_slots[models.index(m)]
         m.scalar_bar.SetPosition(x, y)
-        m.scalar_bar.SetPosition2(0.38, 0.11)
+        m.scalar_bar.SetPosition2(0.29, 0.04)
 
 
 def reset_camera_to(model):
@@ -923,8 +1003,10 @@ def reset_camera_to(model):
     renderer.ResetCameraClippingRange()
 
 
-# Initial model: first file in the data folder
-models[0].load()
+# Load all four methods so the initial staggered X/Y comparison is ready.
+for _model in models:
+    _model.load()
+state.active_ui = models[0].name("slice_x")
 update_scene()
 reset_camera_to(models[0])
 
@@ -933,7 +1015,7 @@ reset_camera_to(models[0])
 # Pipeline tree
 # -----------------------------------------------------------------------------
 # Models whose parts are listed in the tree; clicking a model row toggles it
-expanded_models = {models[0].key}
+expanded_models = {model.key for model in models}
 
 
 def build_pipeline():

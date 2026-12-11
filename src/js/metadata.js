@@ -14,7 +14,9 @@ const metadataConfig = {
         'ExtrEM Receivers': 'CSEM profile (ExtrEM)',
         'ExtrEM TX Lines': 'CSEM profile (ExtrEM)',
         'UC': 'Large-N passive seismic',
-        'Broadband': 'Regional passive seismic'
+        'Broadband': 'Regional passive seismic',
+        'L100': 'Seismic reflection line',
+        'L200': 'Seismic reflection line'
     }
 };
 

@@ -1,0 +1,1729 @@
+{
+  "type": "FeatureCollection",
+  "name": "geology_mineral_deposits",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "5",
+        "Name": "Ahmavaara",
+        "Commodity": "palladium",
+        "Mine_status": "Under development",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.038714,
+          66.101286
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "6",
+        "Name": "Haukiaho",
+        "Commodity": "palladium",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.045182,
+          65.853195
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "7",
+        "Name": "Rusamo",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.954747,
+          65.776656
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "8",
+        "Name": "Lavotta",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.139069,
+          65.797369
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "9",
+        "Name": "Vaaralampi",
+        "Commodity": "platinum group metal",
+        "Mine_status": "Under development",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.175956,
+          66.096695
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "10",
+        "Name": "Niittylampi",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.198964,
+          66.103545
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "11",
+        "Name": "Suhanko",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.093955,
+          66.102517
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "13",
+        "Name": "Kaukua",
+        "Commodity": "palladium",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.17864,
+          65.94551
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "15",
+        "Name": "Siika-Kämä Reef",
+        "Commodity": "palladium",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.465271,
+          66.216887
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "16",
+        "Name": "Konttijärvi",
+        "Commodity": "palladium",
+        "Mine_status": "Under development",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.981547,
+          66.12065
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "17",
+        "Name": "Murtolampi",
+        "Commodity": "palladium",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.21095,
+          65.964273
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "28",
+        "Name": "Kilvenjoki Offset",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.163803,
+          66.250886
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "29",
+        "Name": "Kilvenjärvi Offset",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.177977,
+          66.239307
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "30",
+        "Name": "Rytikangas Reef",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.113661,
+          66.107745
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "31",
+        "Name": "Koivukivalonaapa",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.197725,
+          66.247844
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "32",
+        "Name": "Nutturalampi",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.306449,
+          66.257241
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "33",
+        "Name": "Yli-Portimojärvi",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.163741,
+          66.132509
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "34",
+        "Name": "Kilvenlatvalampi",
+        "Commodity": "palladium",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.266643,
+          66.253676
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "128",
+        "Name": "Haarakumpu",
+        "Commodity": "cobalt",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.579115,
+          66.425653
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "129",
+        "Name": "Kuohunki",
+        "Commodity": "platinum",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.394695,
+          66.269632
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "134",
+        "Name": "Sorsasuo",
+        "Commodity": "copper",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.443877,
+          65.470991
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "148",
+        "Name": "Ranta-Tulkkivaara",
+        "Commodity": "uranium",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.327421,
+          66.388086
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "149",
+        "Name": "Kouvervaara-U",
+        "Commodity": "uranium",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.7956,
+          66.125664
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "177",
+        "Name": "Kuohunki-U",
+        "Commodity": "uranium",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.34668,
+          66.249969
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "352",
+        "Name": "Kouvervaara",
+        "Commodity": "cobalt",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.818591,
+          66.13122
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "353",
+        "Name": "Apajalahti",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.759572,
+          66.128977
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "354",
+        "Name": "Lemmonlampi",
+        "Commodity": "cobalt",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.80694,
+          66.143696
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "355",
+        "Name": "Ollinsuo",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.900541,
+          66.130925
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "356",
+        "Name": "Säynäjävaara",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.874778,
+          66.162139
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "357",
+        "Name": "Murronmaa",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.99241,
+          66.158462
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "358",
+        "Name": "Honkilehto",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.998174,
+          66.180924
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "359",
+        "Name": "Konttiaho",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.060276,
+          66.181313
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "360",
+        "Name": "Sivakkaharju",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.042148,
+          66.191066
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "361",
+        "Name": "Meurastuksenaho",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.082369,
+          66.200521
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "362",
+        "Name": "Iso-Rehvi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.091324,
+          66.212894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "363",
+        "Name": "Sarkanniemi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.022387,
+          66.260281
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "364",
+        "Name": "Kuusamon Hanhilampi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.190576,
+          66.269039
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "365",
+        "Name": "Pohjaslampi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.206112,
+          66.270911
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "366",
+        "Name": "Pohjasvaara",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.216998,
+          66.278152
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "367",
+        "Name": "Hangaslampi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.203565,
+          66.280766
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "368",
+        "Name": "Juomasuo",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.19952,
+          66.288812
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "369",
+        "Name": "Sakarinkaivulamminsuo",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.205433,
+          66.292435
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "370",
+        "Name": "Hangaspuro",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.188771,
+          66.290328
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "371",
+        "Name": "Lavasuo",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.928037,
+          66.360185
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "372",
+        "Name": "Likalampi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.699127,
+          66.422841
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "373",
+        "Name": "Kantolahti",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.011064,
+          66.238368
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "374",
+        "Name": "Isoaho-1",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.215082,
+          66.26827
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "375",
+        "Name": "Isoaho-2",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.203916,
+          66.270008
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "412",
+        "Name": "Pahkavaara",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.430937,
+          66.721023
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "425",
+        "Name": "Karahkalehto",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.972397,
+          65.716981
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "426",
+        "Name": "Kompsa",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.013077,
+          65.736083
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "427",
+        "Name": "Kylmäkangas",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.910997,
+          65.726426
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "500",
+        "Name": "Mauru",
+        "Commodity": "zinc",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.017144,
+          65.998281
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "626",
+        "Name": "Mustavaara",
+        "Commodity": "vanadium",
+        "Mine_status": "Closed mine",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.085127,
+          65.814352
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "629",
+        "Name": "Leveäselkä",
+        "Commodity": "iron",
+        "Mine_status": "Closed mine",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.961886,
+          66.543045
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "630",
+        "Name": "Puro",
+        "Commodity": "iron",
+        "Mine_status": "Closed mine",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.939322,
+          66.56394
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "631",
+        "Name": "Raajärvi",
+        "Commodity": "iron",
+        "Mine_status": "Closed mine",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.915684,
+          66.564638
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "632",
+        "Name": "Kärväsvaara",
+        "Commodity": "iron",
+        "Mine_status": "Closed mine",
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.806971,
+          66.642293
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "670",
+        "Name": "Hauta",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.911841,
+          66.568412
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "708",
+        "Name": "Iinattivaara",
+        "Commodity": "copper",
+        "Mine_status": "Historic mine",
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.509274,
+          65.485162
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "709",
+        "Name": "Soidinvaara",
+        "Commodity": "vanadium",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.757902,
+          65.68475
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "722",
+        "Name": "Karipuro",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.385389,
+          66.150989
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "723",
+        "Name": "Kirintökangas",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.420452,
+          66.123939
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "724",
+        "Name": "Suonna",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.469834,
+          66.135762
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "729",
+        "Name": "Suo",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.92991,
+          66.561882
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "730",
+        "Name": "Aapa",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.871519,
+          66.573857
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "731",
+        "Name": "Sääski",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.710347,
+          66.580101
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "732",
+        "Name": "Rautatie",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.808207,
+          66.631637
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "733",
+        "Name": "Mustalampi",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.811855,
+          66.627245
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "763",
+        "Name": "Korpuajärvi",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.77645,
+          65.69121
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "771",
+        "Name": "Soinanjoki",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.531681,
+          66.446837
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "773",
+        "Name": "Sirniönjoki",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.176549,
+          65.828204
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "793",
+        "Name": "Honkavaara",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.853209,
+          64.948483
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "796",
+        "Name": "Kostonjärvi",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.418049,
+          65.823287
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "797",
+        "Name": "Löytövaara",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.975656,
+          65.86801
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "832",
+        "Name": "Lusminki",
+        "Commodity": "iron",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.854316,
+          65.81372
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "838",
+        "Name": "Pattasoja",
+        "Commodity": "cobalt",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.902687,
+          66.464583
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "843",
+        "Name": "Viiri",
+        "Commodity": "copper",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.520676,
+          66.387634
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "861",
+        "Name": "Maaninkavaara",
+        "Commodity": "copper",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.830496,
+          66.40128
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "866",
+        "Name": "Sontatunkionlampi",
+        "Commodity": "platinum group metal",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.375016,
+          66.273852
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "891",
+        "Name": "Kallioniemi",
+        "Commodity": "cobalt",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.747416,
+          66.129052
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "898",
+        "Name": "Naatikkalampi",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.969924,
+          66.112573
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "909",
+        "Name": "Repoharju",
+        "Commodity": "nickel",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.036814,
+          65.781497
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "928",
+        "Name": "Savina",
+        "Commodity": "sulphur",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.187865,
+          66.491439
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "931",
+        "Name": "Saunakivalo",
+        "Commodity": "copper",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.055543,
+          66.231164
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1013",
+        "Name": "Kortejärvi",
+        "Commodity": "phosphorous pentoxide",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.645508,
+          65.879615
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1014",
+        "Name": "Iivaara",
+        "Commodity": "phosphorous pentoxide",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.688273,
+          65.788948
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1018",
+        "Name": "Asentolamminoja",
+        "Commodity": "uranium",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.509167,
+          66.129505
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1040",
+        "Name": "Käsmä",
+        "Commodity": "diamond",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.866329,
+          65.777976
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1048",
+        "Name": "Lampi",
+        "Commodity": "diamond",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.180854,
+          65.55375
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1051",
+        "Name": "Kattaisenvaara",
+        "Commodity": "diamond",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.825479,
+          65.574485
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1053",
+        "Name": "Suhanko North",
+        "Commodity": "platinum group metal",
+        "Mine_status": "Under development",
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.169658,
+          66.154065
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1055",
+        "Name": "Sotkavaara",
+        "Commodity": "platinum",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.276286,
+          66.455028
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1065",
+        "Name": "Kilvenjärvi Cr",
+        "Commodity": "chrome",
+        "Mine_status": null,
+        "Ocurrence_type": "mineralized zone"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.175724,
+          66.240193
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1076",
+        "Name": "Kuusivaara",
+        "Commodity": "graphite",
+        "Mine_status": null,
+        "Ocurrence_type": "prospect"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.886554,
+          66.677673
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1092",
+        "Name": "Vittajänkä",
+        "Commodity": "kaolin",
+        "Mine_status": null,
+        "Ocurrence_type": "deposit"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.789218,
+          66.941768
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1103",
+        "Name": "Suolavaara",
+        "Commodity": "diamond",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.358555,
+          66.114822
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1174",
+        "Name": "Laivajoki",
+        "Commodity": "phosphorous pentoxide",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.774497,
+          65.976779
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1175",
+        "Name": "Uuniniemi",
+        "Commodity": "rare earth element",
+        "Mine_status": null,
+        "Ocurrence_type": "showing"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.944445,
+          66.226482
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1208",
+        "Name": "Hautakangas",
+        "Commodity": "titanium",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.988315,
+          65.667126
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ID": "1269",
+        "Name": "K9",
+        "Commodity": "gold",
+        "Mine_status": null,
+        "Ocurrence_type": "occurrence"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.847704,
+          66.134895
+        ]
+      }
+    }
+  ]
+}
